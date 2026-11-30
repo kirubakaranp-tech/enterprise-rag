@@ -1,0 +1,30 @@
+{"question": "How many days of earned leave does an employee get each year, and how many can be carried forward?", "ground_truth": "18 days of earned leave per year, and up to 30 days can be carried forward.", "source": "employee_handbook.pdf", "page": 3}
+{"question": "When do I need a medical certificate for sick leave?", "ground_truth": "A medical certificate is needed for sick leave of more than 2 days in a row.", "source": "employee_handbook.pdf", "page": 3}
+{"question": "How much paid maternity leave do women employees get?", "ground_truth": "26 weeks for the first two children and 12 weeks for any further child.", "source": "employee_handbook.pdf", "page": 4}
+{"question": "How long is the probation period, and what is the notice period during probation?", "ground_truth": "Probation is 6 months, and the notice period during probation is 15 days for both sides.", "source": "employee_handbook.pdf", "page": 2}
+{"question": "What happens if I arrive late three times in one month?", "ground_truth": "Arriving after 10:30 am three times in one month counts as half a day of casual leave.", "source": "employee_handbook.pdf", "page": 5}
+{"question": "How long can I work from another city in India?", "ground_truth": "Up to 4 weeks a year, with your manager's approval.", "source": "employee_handbook.pdf", "page": 7}
+{"question": "What is the hotel limit per day in a metro city?", "ground_truth": "Rs 6,000 per day (Rs 4,000 in other cities).", "source": "employee_handbook.pdf", "page": 10}
+{"question": "Within how many days of a trip must I submit my expense claim?", "ground_truth": "Within 30 days of the trip, in the HR portal with the bills attached.", "source": "employee_handbook.pdf", "page": 10}
+{"question": "What is the notice period after probation?", "ground_truth": "60 days for grades 1 to 3 and 90 days for higher grades.", "source": "employee_handbook.pdf", "page": 12}
+{"question": "What is the target bonus for an employee in grade 2, and when is it paid?", "ground_truth": "8% of fixed pay, multiplied by the company result factor, paid in May.", "source": "hr_compensation_policy.pdf", "page": 3}
+{"question": "What happens after too many wrong passwords?", "ground_truth": "After 5 wrong passwords the account is locked for 15 minutes.", "source": "it_security_policy.pdf", "page": 2}
+{"question": "How quickly must a security incident be reported?", "ground_truth": "Within 1 hour, to security@northwind.example.", "source": "it_security_policy.pdf", "page": 6}
+{"question": "Who owns policy HR-204 and when was it last reviewed?", "ground_truth": "Lakshmi Narayanan (People team) owns HR-204; it was last reviewed in March 2026.", "source": "policy_register.pdf", "page": 1}
+{"question": "What is the company dress code?", "ground_truth": "I don't know", "source": "employee_handbook.pdf", "page": null}
+{"question": "How much is the night shift allowance?", "ground_truth": "I don't know", "source": "employee_handbook.pdf", "page": null}
+{"question": "Which department does employee E047 work in, and when did he join?", "ground_truth": "E047 (Karthik) works in Engineering and joined on 2020-07-24.", "source": "employees.csv", "page": 8}
+{"question": "What is the monthly salary of employee E038?", "ground_truth": "E038 (Nithya) earns 115000 a month.", "source": "employees.csv", "page": 103}
+{"question": "When did employee E022 join the company?", "ground_truth": "E022 (Suresh) joined on 2018-12-23.", "source": "employees.csv", "page": 3}
+{"question": "Who is employee E080?", "ground_truth": "E080 is Meena from Finance, who earns 42500 a month and joined on 2023-01-20.", "source": "employees.csv", "page": 27}
+{"question": "Which leave did E118 take on 2026-07-26, and for how many days?", "ground_truth": "E118 took 1 day of Earned leave from 2026-07-26.", "source": "leave_records.csv", "page": 2}
+{"question": "How many days of sick leave did E042 take from 2026-09-26?", "ground_truth": "E042 took 2 days of Sick leave from 2026-09-26.", "source": "leave_records.csv", "page": 252}
+{"question": "What leave did E072 take on 2026-01-24?", "ground_truth": "E072 took 2 days of Earned leave from 2026-01-24.", "source": "leave_records.csv", "page": 68}
+{"question": "What is the email address of employee E001?", "ground_truth": "I don't know", "source": "employees.csv", "page": null}
+{"question": "How many earned leave days does E001 have left?", "ground_truth": "E001 has 13 earned leave days left (18 total, 5 used).", "source": "hr_db: get_leave_balance(E001)", "page": null}
+{"question": "How many casual leave days does E097 have left?", "ground_truth": "E097 has 0 casual leave days left (all 6 used).", "source": "hr_db: get_leave_balance(E097)", "page": null}
+{"question": "What was the net pay of E022 for 2026-02?", "ground_truth": "E022's net pay for 2026-02 was 68000 (gross 77500, deductions 9500).", "source": "hr_db: get_payslip(E022, 2026-02)", "page": null}
+{"question": "What were the gross pay and deductions of E080 for 2026-03?", "ground_truth": "Gross pay 42500 and deductions 5300, so net pay 37200.", "source": "hr_db: get_payslip(E080, 2026-03)", "page": null}
+{"question": "How many employees work in the Support department?", "ground_truth": "29 employees work in Support.", "source": "hr_db: count_employees(Support)", "page": null}
+{"question": "What was the payslip of E001 for 2026-06?", "ground_truth": "I don't know", "source": "hr_db: get_payslip(E001, 2026-06)", "page": null}
+{"question": "What is the leave balance of employee E999?", "ground_truth": "I don't know", "source": "hr_db: get_leave_balance(E999)", "page": null}

@@ -152,6 +152,36 @@ phishing chunk (vector), were pushed out of the top 3 by chunks that appear in b
 most when the right answer is found by both methods; with a small top 3 and only 10 questions it can
 also lose a few answers that a single method had.
 
+## Cross-encoder reranking
+
+`rerank.py` adds a second step after hybrid search:
+
+1. Hybrid search (weight 0.5) returns the top 20 chunks.
+2. The cross-encoder `cross-encoder/ms-marco-MiniLM-L-6-v2` reads the question together with each of
+   the 20 chunks and gives every pair a relevance score.
+3. The chunks are sorted by that score and we keep the top 5.
+
+`python rerank.py` runs the same 10 questions. For each one it prints the position of the correct
+chunk before and after reranking and how many milliseconds the reranking took. At the end it prints
+the average rank before and after, the extra latency per question, and the hit rate at top 3 with and
+without reranking. If the correct chunk is not in the hybrid top 20, it is shown as `-` and left out
+of the averages. The results are saved in `results/rerank_comparison.md`.
+
+### Bi-encoder vs cross-encoder
+
+- A bi-encoder (our embedding model) turns the question and each chunk into vectors separately, so
+  the chunk vectors are computed once at ingestion and search is just a fast vector comparison.
+- A cross-encoder reads the question and the chunk together in one pass, so it sees how the words
+  relate to each other and scores relevance more accurately, but it must run once per pair at query time.
+- That is why we use the fast bi-encoder (with BM25) to find 20 candidates and the slower, more
+  accurate cross-encoder only to reorder those 20.
+
+### Retrieval depth and latency
+
+Reranking can only move up a chunk that is already in the 20 candidates, so a larger depth finds more
+answers but makes the cross-encoder do more work. With 20 candidates the reranker scores 20 pairs per
+question on the CPU, and that time is the extra latency.
+
 ## Setup
 
 ```
@@ -195,6 +225,16 @@ python router.py "How many earned leave days does E001 have left?"
 python eval_router.py
 ```
 
+Then the search comparisons:
+
+```
+python search_baselines.py
+python hybrid_search.py
+python rerank.py
+```
+
+The first `rerank.py` run downloads the cross-encoder (about 90 MB).
+
 ## Project structure
 
 ```
@@ -214,7 +254,8 @@ router.py          chooses rag, sql or both and writes the answer with sources
 eval_router.py     tests 8 questions and saves the results table
 search_baselines.py  BM25 and vector search, compared on 10 questions
 hybrid_search.py     combines both with reciprocal rank fusion and picks the best weight
-tests/             tests with a fake embedding model
+rerank.py            reranks the hybrid top 20 with a cross-encoder and keeps the top 5
+tests/             tests with a fake embedding model and a fake cross-encoder
 ```
 
 ## Tests

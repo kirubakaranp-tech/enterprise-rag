@@ -1,3 +1,5 @@
+import pytest
+
 import search_baselines
 from ingest import ingest_all
 from search_baselines import BM25Index, bm25_search, is_hit, tokenize, vector_search
@@ -42,3 +44,9 @@ def test_every_expected_answer_is_inside_one_chunk(data, monkeypatch):
     chunks = search_baselines.load_chunks()
     for _, _, source, must_contain in search_baselines.QUESTIONS:
         assert any(chunk["source"] == source and must_contain in chunk["text"] for chunk in chunks), must_contain
+
+
+def test_an_empty_index_gives_a_clear_message(data, monkeypatch):
+    monkeypatch.setattr(search_baselines, "_index", None)
+    with pytest.raises(RuntimeError, match="Run python ingest.py first"):
+        bm25_search("What is policy HR-204 about?")

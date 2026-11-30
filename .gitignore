@@ -8,3 +8,4 @@ venv/
 .vscode/
 chroma_db/
 .ragas_cache/
+index_registry.json

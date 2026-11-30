@@ -72,7 +72,8 @@ def ingest_all(chunk_size=None):
 
         for path in files:
             same_chunk_size = entries.get(path.name, {}).get("chunk_size") == chunk_size
-            if same_chunk_size and not registry.needs_reindex(path, entries):
+            in_vector_store = vector_store.count_chunks(path.name) > 0
+            if same_chunk_size and in_vector_store and not registry.needs_reindex(path, entries):
                 entries[path.name]["last_synced_at"] = now
                 skipped += 1
                 print(f"  {path.name}: unchanged -> skipped")

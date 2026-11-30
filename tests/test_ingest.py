@@ -1,6 +1,7 @@
 from chunking import split_into_chunks
 from csv_loader import employee_sentence, leave_sentence, load_csv
 from ingest import format_time, ingest_all
+import vector_store
 from pdf_loader import load_pdf
 from vector_store import get_collection
 
@@ -82,3 +83,15 @@ def test_changed_csv_is_reindexed_without_duplicates(data):
     assert skipped == 5
     assert summary["CSV"] == {"files": 1, "chunks": 301}
     assert len(get_collection().get(where={"source": "leave_records.csv"})["ids"]) == 301
+
+
+def test_a_missing_vector_store_is_built_again(data, tmp_path, monkeypatch):
+    ingest_all()
+    monkeypatch.setattr(vector_store, "CHROMA_FOLDER", tmp_path / "fresh_clone_chroma_db")
+    assert get_collection().count() == 0
+
+    summary, skipped = ingest_all()
+
+    assert skipped == 0
+    assert summary["PDF"]["files"] == 4
+    assert get_collection().count() == summary["PDF"]["chunks"] + 420

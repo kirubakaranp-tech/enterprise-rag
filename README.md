@@ -244,6 +244,29 @@ use_bm25: true, use_vector: true, use_reranker: true, top_k: 3, candidates: 20, 
 - **chunk_size 300:** one rule or one table row fits in a chunk, so a retrieved chunk usually holds a
   whole answer.
 
+## Golden dataset
+
+`golden/golden_30.jsonl` holds 30 questions with known answers, used to evaluate the assistant:
+15 from the PDFs, 8 from the CSV files and 7 for the SQL tools. 5 of them cannot be answered from
+our data, and their ground truth is `I don't know`. Each line has `question`, `ground_truth`,
+`source` and `page`:
+
+```
+{"question": "What is the hotel limit per day in a metro city?", "ground_truth": "Rs 6,000 per day (Rs 4,000 in other cities).", "source": "employee_handbook.pdf", "page": 10}
+```
+
+For CSV questions `page` is the row number in the file, and for SQL questions `source` is the tool
+call (for example `hr_db: get_payslip(E022, 2026-02)`) and `page` is `null`.
+
+```
+python validate_golden.py
+```
+
+The script checks every answer against its source: the numbers, dates and codes must be on the
+given page or row, the SQL answers are worked out again from the CSV files, and the `I don't know`
+questions must really have no answer in the data. `golden/VALIDATION.md` explains how the answers were
+validated, and `golden/peer_review.md` is the review sheet for 10 of the questions.
+
 ## Setup
 
 ```
@@ -323,6 +346,8 @@ config.py            reads and checks config.yaml
 retrieval.py         BM25, vector or hybrid search, with or without the reranker
 pipeline.py          end to end: ingest, retrieve, answer with the LLM
 compare_pipeline.py  5 questions with the reranker off and on
+golden/              golden_30.jsonl, the validation note and the peer review sheet
+validate_golden.py   checks every golden answer against its source
 tests/             tests with a fake embedding model and a fake cross-encoder
 ```
 

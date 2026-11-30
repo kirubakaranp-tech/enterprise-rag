@@ -112,3 +112,5 @@ def run_tool(name, arguments_text):
         return TOOL_FUNCTIONS[name](**arguments)
     except (json.JSONDecodeError, TypeError):
         return {"error": f"Wrong arguments for {name}"}
+    except psycopg.OperationalError:
+        return {"error": "The HR database is not available"}

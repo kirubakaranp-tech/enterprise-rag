@@ -167,6 +167,20 @@ the average rank before and after, the extra latency per question, and the hit r
 without reranking. If the correct chunk is not in the hybrid top 20, it is shown as `-` and left out
 of the averages. The results are saved in `results/rerank_comparison.md`.
 
+### Results
+
+```
+Correct chunk rank: before reranking avg 2.0 -> after reranking avg 1.1
+Extra latency: +236 ms per question (hybrid search alone: 251 ms)
+Hit rate @3 -> Hybrid: 8/10 | Hybrid + rerank: 10/10
+```
+
+- The correct chunk was in the hybrid top 20 for all 10 questions, and after reranking it was first
+  for 9 of them and second for the phishing question.
+- The two answers that RRF had pushed out of the top 3 came back: employee E047 (rank 6 -> 1) and
+  the fake email question (rank 4 -> 2).
+- The cost is about 0.24 seconds per question on the CPU, about the same time as the search itself.
+
 ### Bi-encoder vs cross-encoder
 
 - A bi-encoder (our embedding model) turns the question and each chunk into vectors separately, so
@@ -181,6 +195,54 @@ of the averages. The results are saved in `results/rerank_comparison.md`.
 Reranking can only move up a chunk that is already in the 20 candidates, so a larger depth finds more
 answers but makes the cross-encoder do more work. With 20 candidates the reranker scores 20 pairs per
 question on the CPU, and that time is the extra latency.
+
+## Configurable retrieval pipeline
+
+The retrieval settings live in `config.yaml`, not in the code. `config.py` reads the file and stops
+with a clear message if a setting is missing, unknown or has the wrong type.
+
+| Setting | Meaning |
+|---|---|
+| `use_bm25` | use BM25 keyword search |
+| `use_vector` | use vector search (at least one of the two must be on) |
+| `use_reranker` | rerank the candidates with the cross-encoder |
+| `top_k` | how many chunks go to the LLM |
+| `candidates` | how many chunks each method returns before fusion and reranking |
+| `bm25_weight` | share of BM25 in the hybrid score |
+| `chunk_size` | maximum characters per PDF chunk |
+
+The end-to-end pipeline (`pipeline.py`) is: ingest (unchanged files are skipped) -> retrieve with the
+settings -> rerank if `use_reranker` is on -> keep `top_k` chunks -> the LLM answers only from them.
+`retrieval.py` picks hybrid, BM25 only or vector only from the two `use_` flags. The registry also
+saves the `chunk_size`, so changing it re-indexes every file on the next run.
+
+```
+python pipeline.py "Can I keep my unused vacation days for next year?"
+```
+
+### Reranker on vs off
+
+`python compare_pipeline.py` answers 5 questions twice, with `use_reranker` off and on, and keeps the
+other settings from `config.yaml`. It saves `results/pipeline_comparison.md` with the expected answer,
+whether the answer chunk reached the LLM, the answer and its sources. The Quality column is graded by
+hand: correct / partly correct / wrong.
+
+### Default configuration
+
+```
+use_bm25: true, use_vector: true, use_reranker: true, top_k: 3, candidates: 20, bm25_weight: 0.5, chunk_size: 300
+```
+
+- **Both BM25 and vector search on:** each one finds questions the other misses (codes and employee
+  IDs for BM25, reworded questions for vectors), and pure BM25 was the weakest setting (6/10).
+- **bm25_weight 0.5:** every weight from 0.0 to 0.8 tied at 8/10, so we keep plain, balanced RRF.
+- **Reranker on, 20 candidates:** it raised the hit rate @3 from 8/10 to 10/10 and the average rank
+  of the correct chunk from 2.0 to 1.1. All 10 answers were inside the top 20, so 20 candidates is
+  deep enough. The extra 236 ms per question is small next to the LLM call, which takes seconds.
+- **top_k 3:** all hit rates were measured at top 3, and 3 short chunks give the LLM enough context
+  without long prompts.
+- **chunk_size 300:** one rule or one table row fits in a chunk, so a retrieved chunk usually holds a
+  whole answer.
 
 ## Setup
 
@@ -231,6 +293,7 @@ Then the search comparisons:
 python search_baselines.py
 python hybrid_search.py
 python rerank.py
+python compare_pipeline.py
 ```
 
 The first `rerank.py` run downloads the cross-encoder (about 90 MB).
@@ -255,6 +318,11 @@ eval_router.py     tests 8 questions and saves the results table
 search_baselines.py  BM25 and vector search, compared on 10 questions
 hybrid_search.py     combines both with reciprocal rank fusion and picks the best weight
 rerank.py            reranks the hybrid top 20 with a cross-encoder and keeps the top 5
+config.yaml          the retrieval settings
+config.py            reads and checks config.yaml
+retrieval.py         BM25, vector or hybrid search, with or without the reranker
+pipeline.py          end to end: ingest, retrieve, answer with the LLM
+compare_pipeline.py  5 questions with the reranker off and on
 tests/             tests with a fake embedding model and a fake cross-encoder
 ```
 

@@ -6,4 +6,5 @@ sentence-transformers
 psycopg[binary]
 openai
 python-dotenv
+pyyaml
 pytest

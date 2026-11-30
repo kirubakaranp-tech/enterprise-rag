@@ -267,6 +267,48 @@ given page or row, the SQL answers are worked out again from the CSV files, and 
 questions must really have no answer in the data. `golden/VALIDATION.md` explains how the answers were
 validated, and `golden/peer_review.md` is the review sheet for 10 of the questions.
 
+## RAGAS evaluation
+
+`ragas_eval.py` evaluates the whole assistant on the golden dataset with RAGAS 0.4:
+
+1. `run_pipeline_for_dataset()` asks every golden question to the pipeline (retrieval from
+   `config.yaml`, the reranker and the SQL tools) and saves `question`, `answer`, `contexts` and
+   `ground_truth` in `results/ragas_run.jsonl`. The contexts are the retrieved chunks plus the
+   results of any SQL tool the LLM called.
+2. A judge LLM scores each answer with 4 metrics:
+
+| Metric | Question it answers | Needs |
+|---|---|---|
+| faithfulness | Is every claim in the answer supported by the contexts? | answer, contexts |
+| answer relevancy | Does the answer address the question? | question, answer, embeddings |
+| context precision | Are the useful chunks ranked at the top? | contexts, ground truth |
+| context recall | Do the contexts contain everything in the ground truth? | contexts, ground truth |
+
+### Setup
+
+- **Judge LLM:** Groq `openai/gpt-oss-20b` (set `JUDGE_MODEL` in `.env`), called through
+  `llm_factory` with JSON mode and low reasoning effort. The answers come from `gpt-oss-120b`, and
+  on Groq's free plan every model has its own limit (8,000 tokens a minute, 200,000 a day), so
+  the judge does not use up the assistant's limit.
+- **Embeddings:** `sentence-transformers/all-MiniLM-L6-v2`, running locally, only for answer relevancy.
+- **Saving tokens:**
+  - `strictness=1` for answer relevancy (one generated question instead of three).
+  - The questions are scored one at a time, and the client retries when Groq says "too many requests".
+  - The judge's replies are cached in `.ragas_cache/`, so running it again (for example 30 after 5)
+    does not pay for the same calls twice.
+- **Not answerable questions:** the 5 `I don't know` questions are not sent to the judge, because
+  the 4 metrics need a real answer and real ground truth. Instead we check that the assistant said
+  `I don't know`.
+
+```
+python ragas_eval.py 5     first 5 questions, to test the setup
+python ragas_eval.py       all 30 questions
+```
+
+It prints the 4 metrics for each question and the averages, and saves the table in
+`results/ragas_results.md`. If a metric fails for a question (for example the judge returned bad
+JSON), the error is printed, the score is shown as `n/a` and the average uses the other questions.
+
 ## Setup
 
 ```
@@ -348,7 +390,8 @@ pipeline.py          end to end: ingest, retrieve, answer with the LLM
 compare_pipeline.py  5 questions with the reranker off and on
 golden/              golden_30.jsonl, the validation note and the peer review sheet
 validate_golden.py   checks every golden answer against its source
-tests/             tests with a fake embedding model and a fake cross-encoder
+ragas_eval.py        runs the golden questions and scores them with RAGAS
+tests/             tests with a fake embedding model, a fake cross-encoder and a fake judge LLM
 ```
 
 ## Tests

@@ -28,7 +28,7 @@ def settings(**changes):
 
 
 def fake_chat(messages, tools=None):
-    return SimpleNamespace(content="Earned leave can be carried forward up to 30 days.")
+    return SimpleNamespace(content="Earned leave can be carried forward up to 30 days.", tool_calls=None)
 
 
 @pytest.fixture

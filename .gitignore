@@ -7,3 +7,4 @@ venv/
 .idea/
 .vscode/
 chroma_db/
+.ragas_cache/

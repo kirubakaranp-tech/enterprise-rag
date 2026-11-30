@@ -5,7 +5,7 @@
     "source_type": "pdf",
     "chunks": 44,
     "chunk_size": 300,
-    "last_synced_at": "2026-11-30T12:03:42"
+    "last_synced_at": "2026-11-30T12:26:53"
   },
   "hr_compensation_policy.pdf": {
     "hash": "ac947b02428f559705be48fa39724a6645fea4fbf0587b95427c4218d9e23092",
@@ -13,7 +13,7 @@
     "source_type": "pdf",
     "chunks": 9,
     "chunk_size": 300,
-    "last_synced_at": "2026-11-30T12:03:42"
+    "last_synced_at": "2026-11-30T12:26:53"
   },
   "it_security_policy.pdf": {
     "hash": "4b6654a0f223befc952dcdfa7ca230d3eaf9c6aa9e7ff146b9f557d4d9db758e",
@@ -21,7 +21,7 @@
     "source_type": "pdf",
     "chunks": 14,
     "chunk_size": 300,
-    "last_synced_at": "2026-11-30T12:03:42"
+    "last_synced_at": "2026-11-30T12:26:53"
   },
   "employees.csv": {
     "hash": "28f1bac344694c1950cb6fc3487526cdeee241028d5dc77cc46b4f108789c848",
@@ -29,7 +29,7 @@
     "source_type": "csv",
     "chunks": 120,
     "chunk_size": 300,
-    "last_synced_at": "2026-11-30T12:03:42"
+    "last_synced_at": "2026-11-30T12:26:53"
   },
   "leave_records.csv": {
     "hash": "d8e5d15955c406da1aebabbc16a0d3696940d77e765903086cfda377fafc196c",
@@ -37,7 +37,7 @@
     "source_type": "csv",
     "chunks": 300,
     "chunk_size": 300,
-    "last_synced_at": "2026-11-30T12:03:42"
+    "last_synced_at": "2026-11-30T12:26:53"
   },
   "policy_register.pdf": {
     "hash": "7d27e3557bebdf2b32a32cd236bd8345e31abf1a44eae72404be79b03ada3e23",
@@ -45,6 +45,6 @@
     "source_type": "pdf",
     "chunks": 7,
     "chunk_size": 300,
-    "last_synced_at": "2026-11-30T12:03:42"
+    "last_synced_at": "2026-11-30T12:26:53"
   }
 }

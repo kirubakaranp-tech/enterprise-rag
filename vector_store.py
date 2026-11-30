@@ -25,3 +25,7 @@ def replace_chunks(source, chunks):
             documents=[chunk["text"] for chunk in batch],
             metadatas=[chunk["metadata"] for chunk in batch],
         )
+
+
+def count_chunks(source):
+    return len(get_collection().get(where={"source": source}, include=[])["ids"])

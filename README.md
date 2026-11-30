@@ -1,7 +1,135 @@
 # Enterprise RAG
 
-A RAG pipeline for company knowledge from three kinds of sources. Work happens on the
-`feature/enterprise-rag` branch.
+[![tests](https://github.com/kirubakaranp-tech/enterprise-rag/actions/workflows/tests.yml/badge.svg)](https://github.com/kirubakaranp-tech/enterprise-rag/actions/workflows/tests.yml)
+
+An HR assistant for a sample company, Northwind Software. It answers employee questions from
+policy PDFs, CSV exports and a read-only HR database, and every step is measured: keyword vs
+vector search, rank fusion, reranking, a 30-question golden dataset and RAGAS.
+
+Each task was built on its own branch and merged into `main` with a pull request.
+
+## Contents
+
+- [How it works](#how-it-works)
+- [Results at a glance](#results-at-a-glance)
+- [Setup](#setup)
+- [Run](#run)
+- [Multi-source ingestion](#multi-source-ingestion)
+- [SQL tools and question routing](#sql-tools-and-question-routing)
+- [BM25 and vector search baselines](#bm25-and-vector-search-baselines)
+- [Hybrid search with rank fusion](#hybrid-search-with-rank-fusion)
+- [Cross-encoder reranking](#cross-encoder-reranking)
+- [Configurable retrieval pipeline](#configurable-retrieval-pipeline)
+- [Golden dataset](#golden-dataset)
+- [RAGAS evaluation](#ragas-evaluation)
+- [Project structure](#project-structure)
+- [Tests](#tests)
+
+## How it works
+
+```mermaid
+flowchart LR
+    PDF["Policy PDFs"] --> ING["ingest.py<br/>chunks + sha256 registry"]
+    CSV["CSV exports"] --> ING
+    ING --> STORE[("Chroma")]
+    Q["Question"] --> BM25["BM25 search"]
+    Q --> VEC["Vector search"]
+    STORE --> BM25
+    STORE --> VEC
+    BM25 --> RRF["Rank fusion (RRF)<br/>20 candidates"]
+    VEC --> RRF
+    RRF --> RERANK["Cross-encoder reranker<br/>top 3"]
+    RERANK --> LLM["LLM on Groq<br/>answers only from the context"]
+    LLM <--> SQL["SQL tools<br/>read-only hr_db"]
+    LLM --> ANSWER["Answer + sources"]
+```
+
+1. `ingest.py` reads the PDFs page by page, turns every CSV row into a sentence, splits the text into
+   chunks and stores them in Chroma. Unchanged files are skipped.
+2. For a question, BM25 and vector search each return 20 candidates, rank fusion merges the two
+   lists and the cross-encoder keeps the best 3.
+3. The LLM answers only from those chunks, and calls the read-only SQL tools for questions about
+   one employee's data. If the answer is not there, it says `I don't know`.
+4. All retrieval settings (BM25, vectors, reranker, `top_k`, `chunk_size`) come from `config.yaml`.
+
+## Results at a glance
+
+| Step | Result | Details |
+|---|---|---|
+| BM25 vs vector search | hit rate @3: BM25 6/10, vector 8/10 | `results/retrieval_comparison.md` |
+| Hybrid search (RRF, weight 0.5) | hit rate @3: 8/10 | `results/hybrid_comparison.md` |
+| Hybrid + cross-encoder reranker | hit rate @3: 10/10, correct chunk at average rank 1.1 instead of 2.0, +236 ms per question | `results/rerank_comparison.md` |
+| Golden dataset | 30 questions (15 PDF, 8 CSV, 7 SQL, 5 not answerable), 30/30 answers verified in the source | `golden/` |
+
+The router evaluation, the reranker on/off answer comparison and the RAGAS scores are created by
+`eval_router.py`, `compare_pipeline.py` and `ragas_eval.py`. They call the LLM, so they need a Groq
+key in `.env`.
+
+## Setup
+
+Tested with Python 3.13 on Windows.
+
+```
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
+copy .env.example .env
+```
+
+Fill in `.env`: your Groq key, your PostgreSQL admin password and a new password for `hr_readonly`.
+PostgreSQL is only needed for the SQL tools. Ingestion, search, reranking and the golden dataset
+check work without it.
+
+## Run
+
+```
+python ingest.py
+```
+
+The first run downloads the embedding model (about 80 MB) if it is not on your PC yet.
+
+First run:
+
+```
+PDF: 4 files, 74 chunks
+CSV: 2 files, 420 chunks
+Skipped (unchanged): 0 | Time: ...
+```
+
+Second run, with no changes:
+
+```
+PDF: 0 files, 0 chunks
+CSV: 0 files, 0 chunks
+Skipped (unchanged): 6 | Time: 0s
+```
+
+Then the router:
+
+```
+python setup_db.py
+python router.py "How many earned leave days does E001 have left?"
+python eval_router.py
+```
+
+Then the search comparisons:
+
+```
+python search_baselines.py
+python hybrid_search.py
+python rerank.py
+python compare_pipeline.py
+```
+
+The first `rerank.py` run downloads the cross-encoder (about 90 MB).
+
+Then the evaluation:
+
+```
+python validate_golden.py
+python ragas_eval.py 5
+python ragas_eval.py
+```
 
 ## Multi-source ingestion
 
@@ -31,6 +159,9 @@ Every chunk is stored in Chroma (`chroma_db/`) with metadata:
 `index_registry.json` keeps the sha256 hash of every file (Day 2). A file is only indexed again when
 its hash changes; its old chunks are deleted first, so there are no duplicates. Unchanged files are
 skipped and only get a new `last_synced_at`.
+
+A file is also indexed again when the vector store has no chunks for it, for example after a fresh
+clone or after deleting `chroma_db/`. `index_registry.json` is local state, so it is not committed.
 
 ## SQL tools and question routing
 
@@ -212,9 +343,10 @@ with a clear message if a setting is missing, unknown or has the wrong type.
 | `chunk_size` | maximum characters per PDF chunk |
 
 The end-to-end pipeline (`pipeline.py`) is: ingest (unchanged files are skipped) -> retrieve with the
-settings -> rerank if `use_reranker` is on -> keep `top_k` chunks -> the LLM answers only from them.
-`retrieval.py` picks hybrid, BM25 only or vector only from the two `use_` flags. The registry also
-saves the `chunk_size`, so changing it re-indexes every file on the next run.
+settings -> rerank if `use_reranker` is on -> keep `top_k` chunks -> the LLM answers only from them,
+and from the SQL tools for questions about employee data. `retrieval.py` picks hybrid, BM25 only or
+vector only from the two `use_` flags. The registry also saves the `chunk_size`, so changing it
+re-indexes every file on the next run.
 
 ```
 python pipeline.py "Can I keep my unused vacation days for next year?"
@@ -309,77 +441,23 @@ It prints the 4 metrics for each question and the averages, and saves the table 
 `results/ragas_results.md`. If a metric fails for a question (for example the judge returned bad
 JSON), the error is printed, the score is shown as `n/a` and the average uses the other questions.
 
-## Setup
-
-```
-python -m venv .venv
-.venv\Scripts\activate
-python -m pip install -r requirements.txt
-copy .env.example .env
-```
-
-Fill in `.env`: the Groq key, your PostgreSQL admin password, and a new password for `hr_readonly`.
-
-## Run
-
-```
-python ingest.py
-```
-
-The first run downloads the embedding model (about 80 MB) if it is not on your PC yet.
-
-First run:
-
-```
-PDF: 3 files, 67 chunks
-CSV: 2 files, 420 chunks
-Skipped (unchanged): 0 | Time: ...
-```
-
-Second run, with no changes:
-
-```
-PDF: 0 files, 0 chunks
-CSV: 0 files, 0 chunks
-Skipped (unchanged): 5 | Time: 0s
-```
-
-Then the router:
-
-```
-python setup_db.py
-python router.py "How many earned leave days does E001 have left?"
-python eval_router.py
-```
-
-Then the search comparisons:
-
-```
-python search_baselines.py
-python hybrid_search.py
-python rerank.py
-python compare_pipeline.py
-```
-
-The first `rerank.py` run downloads the cross-encoder (about 90 MB).
-
 ## Project structure
 
 ```
-data/pdfs/         the 3 policy PDFs
-data/csv/          the 2 CSV exports
-pdf_loader.py      reads a PDF page by page with its section heading
-csv_loader.py      turns CSV rows into sentences
-chunking.py        splits text into chunks
-registry.py        sha256 hashes and index_registry.json
-vector_store.py    saves chunks in Chroma
-ingest.py          runs everything and prints the summary
-sql/hr_db.sql      the tables of the mock HR database
-setup_db.py        creates hr_db from the CSV files and the read-only user
-sql_tools.py       the 3 safe SQL tools
-rag_search.py      finds the best policy chunks
-router.py          chooses rag, sql or both and writes the answer with sources
-eval_router.py     tests 8 questions and saves the results table
+data/pdfs/           the 4 policy PDFs
+data/csv/            the 2 CSV exports
+pdf_loader.py        reads a PDF page by page with its section heading
+csv_loader.py        turns CSV rows into sentences
+chunking.py          splits text into chunks
+registry.py          sha256 hashes and index_registry.json
+vector_store.py      saves chunks in Chroma
+ingest.py            runs everything and prints the summary
+sql/hr_db.sql        the tables of the mock HR database
+setup_db.py          creates hr_db from the CSV files and the read-only user
+sql_tools.py         the 3 safe SQL tools
+rag_search.py        finds the best policy chunks
+router.py            chooses rag, sql or both and writes the answer with sources
+eval_router.py       tests 8 questions and saves the results table
 search_baselines.py  BM25 and vector search, compared on 10 questions
 hybrid_search.py     combines both with reciprocal rank fusion and picks the best weight
 rerank.py            reranks the hybrid top 20 with a cross-encoder and keeps the top 5
@@ -391,7 +469,8 @@ compare_pipeline.py  5 questions with the reranker off and on
 golden/              golden_30.jsonl, the validation note and the peer review sheet
 validate_golden.py   checks every golden answer against its source
 ragas_eval.py        runs the golden questions and scores them with RAGAS
-tests/             tests with a fake embedding model, a fake cross-encoder and a fake judge LLM
+tests/               tests with a fake embedding model, a fake cross-encoder and a fake judge LLM
+.github/workflows/   runs the tests on GitHub for every push and pull request
 ```
 
 ## Tests
@@ -399,3 +478,7 @@ tests/             tests with a fake embedding model, a fake cross-encoder and a
 ```
 python -m pytest
 ```
+
+The tests use a fake embedding model, a fake cross-encoder and a fake judge LLM, so they need no API
+key, database or model download. GitHub Actions runs them, together with `python validate_golden.py`,
+for every push to `main` and every pull request; the badge at the top shows the result.

@@ -31,6 +31,8 @@ def load_chunks():
     chunks = []
     for chunk_id, text, metadata in zip(stored["ids"], stored["documents"], stored["metadatas"]):
         chunks.append({"id": chunk_id, "text": text, "source": metadata["source"]})
+    if not chunks:
+        raise RuntimeError("The vector store is empty. Run python ingest.py first.")
     return chunks
 
 

@@ -5,6 +5,7 @@ from pathlib import Path
 import registry
 import vector_store
 from chunking import split_into_chunks
+from config import load_config
 from csv_loader import load_csv
 from pdf_loader import load_pdf
 
@@ -14,10 +15,10 @@ SOURCES = {
 }
 
 
-def pdf_chunks(path, created):
+def pdf_chunks(path, created, chunk_size):
     chunks = []
     for page in load_pdf(path):
-        for text in split_into_chunks(page["text"]):
+        for text in split_into_chunks(page["text"], chunk_size):
             chunks.append({
                 "id": f"{path.name}-{len(chunks)}",
                 "text": text,
@@ -43,10 +44,10 @@ def csv_chunks(path, created):
     return chunks
 
 
-def ingest_file(path, source_name):
+def ingest_file(path, source_name, chunk_size):
     created = datetime.fromtimestamp(path.stat().st_ctime).strftime("%Y-%m-%d")
     if source_name == "PDF":
-        return pdf_chunks(path, created)
+        return pdf_chunks(path, created, chunk_size)
     return csv_chunks(path, created)
 
 
@@ -55,7 +56,9 @@ def format_time(seconds):
     return f"{minutes}m {seconds}s" if minutes else f"{seconds}s"
 
 
-def ingest_all():
+def ingest_all(chunk_size=None):
+    if chunk_size is None:
+        chunk_size = load_config()["chunk_size"]
     start = time.perf_counter()
     entries = registry.load_registry()
     now = datetime.now().isoformat(timespec="seconds")
@@ -68,19 +71,21 @@ def ingest_all():
         summary[source_name] = {"files": 0, "chunks": 0}
 
         for path in files:
-            if not registry.needs_reindex(path, entries):
+            same_chunk_size = entries.get(path.name, {}).get("chunk_size") == chunk_size
+            if same_chunk_size and not registry.needs_reindex(path, entries):
                 entries[path.name]["last_synced_at"] = now
                 skipped += 1
                 print(f"  {path.name}: unchanged -> skipped")
                 continue
 
-            chunks = ingest_file(path, source_name)
+            chunks = ingest_file(path, source_name, chunk_size)
             vector_store.replace_chunks(path.name, chunks)
             entries[path.name] = {
                 "hash": registry.file_hash(path),
                 "file_name": path.name,
                 "source_type": source_name.lower(),
                 "chunks": len(chunks),
+                "chunk_size": chunk_size,
                 "last_synced_at": now,
             }
             summary[source_name]["files"] += 1

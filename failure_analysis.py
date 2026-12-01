@@ -191,7 +191,7 @@ def main(arguments, judge=None, embeddings=None):
         return None
 
     write_report(variant, rows)
-    DATA_FILE.write_text(json.dumps(rows, indent=1, ensure_ascii=False), encoding="utf-8")
+    DATA_FILE.write_text(json.dumps({"variant": variant, "rows": rows}, indent=1, ensure_ascii=False), encoding="utf-8")
     before = average([question_score(row["before"]) for row in rows])
     after = average([question_score(row["after"]) for row in rows])
     print(f"\nAverage of the {len(rows)} worst questions: {change(before, after)}")

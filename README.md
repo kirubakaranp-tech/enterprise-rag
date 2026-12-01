@@ -24,6 +24,7 @@ Each task was built on its own branch and merged into `main` with a pull request
 - [RAGAS evaluation](#ragas-evaluation)
 - [Configuration variants](#configuration-variants)
 - [Failure analysis](#failure-analysis)
+- [Experiment log](#experiment-log)
 - [Project structure](#project-structure)
 - [Tests](#tests)
 
@@ -133,6 +134,7 @@ python ragas_eval.py 5
 python ragas_eval.py
 python run_variants.py
 python failure_analysis.py
+python experiment_log.py
 ```
 
 ## Multi-source ingestion
@@ -522,6 +524,32 @@ It saves `results/failure_analysis.md` (the failure table and the before/after s
    slightly different results each run, so I would add more questions and run each test 2 or 3
    times to see which differences are real.
 
+## Experiment log
+
+`experiments.md` is the experiment log: one row per experiment with the date, the configuration
+change, the metrics, what changed compared with the experiment before, the decision and one line of
+learning. It covers the search experiments (BM25 vs vector, hybrid, reranker), the 3 variants and
+the failure-fix re-run.
+
+`python experiment_log.py` writes it from the saved results in `results/`, so the numbers in the log
+are always the numbers of the real runs. An experiment without results yet is listed as
+`not run yet` with the command that runs it. The date of each row is the date its result file was
+committed (or saved, if it is not committed yet).
+
+For reproducibility the log also records:
+
+- the git commit of the code, marked if there are uncommitted code changes
+- the Python version and the operating system
+- the exact models: the answer LLM and the judge on Groq, the Chroma embedding model, and the
+  cross-encoder and the RAGAS embedding model with their Hugging Face revision
+- the exact version of every library, also written to `requirements-lock.txt`
+  (`pip install -r requirements-lock.txt` installs the same versions)
+- the default settings from `config.yaml`
+- a sha256 of every input file (the golden dataset, the PDFs and the CSVs)
+
+After every new experiment: commit the code, run `python experiment_log.py`, and commit
+`experiments.md` and `requirements-lock.txt` together with the new results.
+
 ## Project structure
 
 ```
@@ -552,6 +580,8 @@ validate_golden.py   checks every golden answer against its source
 ragas_eval.py        runs the golden questions and scores them with RAGAS
 run_variants.py      runs 3 retrieval variants on the golden questions and compares them
 failure_analysis.py  finds the 8 worst questions, fixes them by type and scores them again
+experiment_log.py    writes experiments.md and requirements-lock.txt from the saved results
+experiments.md       the experiment log
 tests/               tests with a fake embedding model, a fake cross-encoder and a fake judge LLM
 .github/workflows/   runs the tests on GitHub for every push and pull request
 ```

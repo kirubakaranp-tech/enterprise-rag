@@ -1,5 +1,6 @@
 import json
 import sys
+import time
 
 from config import describe, load_config
 from ingest import ingest_all
@@ -20,7 +21,9 @@ Context:
 
 
 def answer_question(question, config, use_sql_tools=False):
+    start = time.perf_counter()
     chunks = retrieve(question, config)
+    retrieval_seconds = time.perf_counter() - start
     contexts = [chunk["text"] for chunk in chunks]
     sources = []
     for chunk in chunks:
@@ -38,7 +41,8 @@ def answer_question(question, config, use_sql_tools=False):
         message = chat(messages, tools)
         if not message.tool_calls:
             answer = " ".join((message.content or "").split()) or "I don't know."
-            return {"answer": answer, "sources": sources, "chunks": chunks, "contexts": contexts}
+            return {"answer": answer, "sources": sources, "chunks": chunks, "contexts": contexts,
+                    "retrieval_seconds": retrieval_seconds}
 
         messages.append({
             "role": "assistant",
@@ -56,7 +60,8 @@ def answer_question(question, config, use_sql_tools=False):
             contexts.append(f"Result of {tool_call}: {result}")
             messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
 
-    return {"answer": "Sorry, I could not finish the answer.", "sources": sources, "chunks": chunks, "contexts": contexts}
+    return {"answer": "Sorry, I could not finish the answer.", "sources": sources, "chunks": chunks, "contexts": contexts,
+            "retrieval_seconds": retrieval_seconds}
 
 
 def main():

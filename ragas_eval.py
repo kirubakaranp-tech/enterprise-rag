@@ -28,6 +28,12 @@ RESULTS_FILE = Path("results") / "ragas_results.md"
 METRICS = ["faithfulness", "answer_relevancy", "context_precision", "context_recall"]
 NO_ANSWER = "I don't know"
 
+judge_usage = {"prompt_tokens": 0, "completion_tokens": 0}
+
+
+class DailyLimitReached(Exception):
+    pass
+
 
 def is_no_answer(text):
     return text.replace("’", "'").strip().rstrip(".").lower() == NO_ANSWER.lower()
@@ -52,8 +58,22 @@ def run_pipeline_for_dataset(items, config):
     return rows
 
 
+def count_judge_tokens(client):
+    create = client.chat.completions.create
+
+    async def create_and_count(*args, **kwargs):
+        response = await create(*args, **kwargs)
+        if getattr(response, "usage", None):
+            judge_usage["prompt_tokens"] += response.usage.prompt_tokens
+            judge_usage["completion_tokens"] += response.usage.completion_tokens
+        return response
+
+    client.chat.completions.create = create_and_count
+    return client
+
+
 def make_judge():
-    client = AsyncOpenAI(max_retries=10)
+    client = count_judge_tokens(AsyncOpenAI(max_retries=10))
     options = {"max_tokens": 4096}
     if "gpt-oss" in JUDGE_MODEL:
         options["reasoning_effort"] = "low"
@@ -82,6 +102,8 @@ async def score_row(metrics, row):
             value = (await metrics[name].ascore(**inputs[name])).value
             scores[name] = None if value is None or math.isnan(value) else float(value)
         except Exception as error:
+            if "per day" in str(error):
+                raise DailyLimitReached(str(error)) from error
             scores[name] = None
             print(f"        {name} failed: {type(error).__name__}: {str(error)[:200]}")
     return scores
@@ -152,7 +174,12 @@ def main(limit=None, llm=None, embeddings=None):
     print(f"\nScoring with RAGAS (judge: {JUDGE_MODEL}) ...")
     llm = llm or make_judge()
     embeddings = embeddings or HuggingFaceEmbeddings(model=EMBEDDING_MODEL)
-    results = asyncio.run(score_rows(make_metrics(llm, embeddings), rows))
+    try:
+        results = asyncio.run(score_rows(make_metrics(llm, embeddings), rows))
+    except DailyLimitReached as error:
+        print(f"\nStopped: Groq's daily limit for the judge model is used up.\n{error}")
+        print("Run the same command again tomorrow. The judge's finished calls are cached in .ragas_cache.")
+        return None
 
     averages, abstained, no_answer = write_report(rows, results, config)
     print()

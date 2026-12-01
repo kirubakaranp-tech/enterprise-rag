@@ -20,7 +20,7 @@ Context:
 {context}"""
 
 
-def answer_question(question, config, use_sql_tools=False):
+def answer_question(question, config, use_sql_tools=False, prompt=ANSWER_PROMPT):
     start = time.perf_counter()
     chunks = retrieve(question, config)
     retrieval_seconds = time.perf_counter() - start
@@ -32,7 +32,7 @@ def answer_question(question, config, use_sql_tools=False):
 
     context = "\n\n".join(f"[{chunk['source']}]\n{chunk['text']}" for chunk in chunks)
     messages = [
-        {"role": "system", "content": ANSWER_PROMPT.format(context=context)},
+        {"role": "system", "content": prompt.format(context=context)},
         {"role": "user", "content": question},
     ]
     tools = TOOL_SCHEMAS if use_sql_tools else None

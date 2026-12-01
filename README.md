@@ -23,6 +23,7 @@ Each task was built on its own branch and merged into `main` with a pull request
 - [Golden dataset](#golden-dataset)
 - [RAGAS evaluation](#ragas-evaluation)
 - [Configuration variants](#configuration-variants)
+- [Failure analysis](#failure-analysis)
 - [Project structure](#project-structure)
 - [Tests](#tests)
 
@@ -131,6 +132,7 @@ python validate_golden.py
 python ragas_eval.py 5
 python ragas_eval.py
 python run_variants.py
+python failure_analysis.py
 ```
 
 ## Multi-source ingestion
@@ -482,6 +484,44 @@ tokens than that, so the experiment takes more than one day. When the daily limi
 everything finished is already saved in `results/variants/A.json`, `B.json` and `C.json`, and the
 same command continues where it stopped. To run a variant again from the start, delete its file.
 
+## Failure analysis
+
+`failure_analysis.py` takes the best variant from `run_variants.py` (the one with the highest average
+of the 4 metrics), finds its 8 worst questions (lowest average of their 4 RAGAS scores, or a wrong
+`I don't know`) and sorts each one into a type:
+
+| Type | How it is detected | Fix |
+|---|---|---|
+| Retrieval failure | context recall below 0.5: the facts never reached the LLM | `top_k` 3 -> 5: the LLM gets 5 reranked chunks instead of 3 |
+| Generation failure | the facts were in the context but faithfulness or relevancy was low, or the LLM did not call the SQL tool for employee data, or it answered a question that has no answer | a new answer prompt: call the SQL tool first for employee data, answer every part, copy numbers, dates and codes exactly, add nothing else |
+
+Only those 8 questions are answered again, each with the fix for its type, and scored again with
+RAGAS. The report shows the reason for every question, the answer before and after, the 4 metrics
+before -> after and the average change for each type.
+
+```
+python failure_analysis.py      uses the best finished variant
+python failure_analysis.py C    uses variant C
+```
+
+It saves `results/failure_analysis.md` (the failure table and the before/after scores) and
+`results/failure_analysis.json` (all the answers, contexts and scores).
+
+### What I would still improve with more time
+
+1. **Run the fixes on all 30 questions**, not only the 8, to check that they do not make the other
+   22 worse. Only then make `top_k` 5 and the new prompt the defaults.
+2. **Check the judge.** The type comes from context recall, which the judge model decides. I would
+   read a sample of its verdicts by hand and compare with a stronger judge model.
+3. **Better retrieval:** split the PDFs by section so a whole rule or table stays in one chunk,
+   rewrite reworded questions before searching ("fake email" -> "phishing"), and send policy codes
+   and employee IDs to an exact-match lookup.
+4. **Better generation:** add one or two example answers to the prompt for two-part questions, and
+   check automatically that every number in an answer appears in the context.
+5. **A bigger golden set with repeated runs.** 30 questions is small, and the LLM and the judge give
+   slightly different results each run, so I would add more questions and run each test 2 or 3
+   times to see which differences are real.
+
 ## Project structure
 
 ```
@@ -511,6 +551,7 @@ golden/              golden_30.jsonl, the validation note and the peer review sh
 validate_golden.py   checks every golden answer against its source
 ragas_eval.py        runs the golden questions and scores them with RAGAS
 run_variants.py      runs 3 retrieval variants on the golden questions and compares them
+failure_analysis.py  finds the 8 worst questions, fixes them by type and scores them again
 tests/               tests with a fake embedding model, a fake cross-encoder and a fake judge LLM
 .github/workflows/   runs the tests on GitHub for every push and pull request
 ```

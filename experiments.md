@@ -17,7 +17,7 @@ results in `results/`, so run it again after every new experiment and commit it 
 
 | Item | Version |
 |---|---|
-| Code (git commit) | 24c9c96 |
+| Code (git commit) | 4a023c5 (with uncommitted code changes) |
 | Python | 3.13.5 |
 | Operating system | Windows-11-10.0.26200-SP0 |
 | Answer LLM | openai/gpt-oss-120b on Groq |

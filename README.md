@@ -25,6 +25,7 @@ Each task was built on its own branch and merged into `main` with a pull request
 - [Configuration variants](#configuration-variants)
 - [Failure analysis](#failure-analysis)
 - [Experiment log](#experiment-log)
+- [Client report](#client-report)
 - [Project structure](#project-structure)
 - [Tests](#tests)
 
@@ -135,6 +136,7 @@ python ragas_eval.py
 python run_variants.py
 python failure_analysis.py
 python experiment_log.py
+python client_report.py
 ```
 
 ## Multi-source ingestion
@@ -550,6 +552,23 @@ For reproducibility the log also records:
 After every new experiment: commit the code, run `python experiment_log.py`, and commit
 `experiments.md` and `requirements-lock.txt` together with the new results.
 
+## Client report
+
+`python client_report.py` writes a 2-page report for a non-technical client from the saved results:
+
+- `results/client_report.pdf`: the summary in business terms (for example "faithfulness 0.89" becomes
+  "about 9 out of 10 answers are fully supported by company documents"), the 4 measures in plain words,
+  retrieval precision explained with a librarian example and compared across the 3 set-ups, one chart,
+  the recommended configuration with its speed and cost per 1,000 questions, "Can we trust it?",
+  "What if it is wrong?", known limitations and next steps
+- `results/client_chart.png`: the chart, with plain labels instead of metric names
+- `results/client_presentation_notes.md`: what to say in each minute of a 5-minute presentation,
+  and short answers to "Can we trust it?" and "What if it is wrong?"
+
+The answer to "Can we trust it?" and the recommendation follow the real faithfulness score: "Mostly"
+from 0.85, "Partly" from 0.7, otherwise "Not on its own yet". Run it after `run_variants.py` (and
+`failure_analysis.py`, which adds the before/after of the fixes).
+
 ## Project structure
 
 ```
@@ -582,6 +601,7 @@ run_variants.py      runs 3 retrieval variants on the golden questions and compa
 failure_analysis.py  finds the 8 worst questions, fixes them by type and scores them again
 experiment_log.py    writes experiments.md and requirements-lock.txt from the saved results
 experiments.md       the experiment log
+client_report.py     writes the 2-page client report, its chart and the presentation notes
 tests/               tests with a fake embedding model, a fake cross-encoder and a fake judge LLM
 .github/workflows/   runs the tests on GitHub for every push and pull request
 ```

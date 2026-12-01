@@ -9,4 +9,5 @@ python-dotenv
 pyyaml
 ragas==0.4.4
 matplotlib
+reportlab
 pytest

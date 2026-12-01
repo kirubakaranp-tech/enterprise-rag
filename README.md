@@ -22,6 +22,7 @@ Each task was built on its own branch and merged into `main` with a pull request
 - [Configurable retrieval pipeline](#configurable-retrieval-pipeline)
 - [Golden dataset](#golden-dataset)
 - [RAGAS evaluation](#ragas-evaluation)
+- [Configuration variants](#configuration-variants)
 - [Project structure](#project-structure)
 - [Tests](#tests)
 
@@ -129,6 +130,7 @@ Then the evaluation:
 python validate_golden.py
 python ragas_eval.py 5
 python ragas_eval.py
+python run_variants.py
 ```
 
 ## Multi-source ingestion
@@ -438,8 +440,47 @@ python ragas_eval.py       all 30 questions
 ```
 
 It prints the 4 metrics for each question and the averages, and saves the table in
-`results/ragas_results.md`. If a metric fails for a question (for example the judge returned bad
+`results/ragas_results.md`. If Groq's daily limit for the judge is used up, it stops with a message;
+run it again the next day and the cached calls are not paid again. If a metric fails for a question (for example the judge returned bad
 JSON), the error is printed, the score is shown as `n/a` and the average uses the other questions.
+
+## Configuration variants
+
+`run_variants.py` is a controlled experiment. Three retrieval settings answer the same 30 golden
+questions with the same LLM, prompt, judge, `top_k` (3) and `candidates` (20), and RAGAS scores each
+of them. Only these settings change:
+
+| Variant | chunk_size | Search | Reranker |
+|---|---|---|---|
+| A | 256 | vector only | off |
+| B | 512 | hybrid (BM25 + vector, RRF weight 0.5) | off |
+| C | 512 | hybrid (BM25 + vector, RRF weight 0.5) | on |
+
+B and C differ only in the reranker, so the gap between them is the reranker's effect. A and B
+differ in both the chunk size and the search method, so that gap shows the two changes together.
+`chunk_size` only changes the PDF chunks (every CSV row is always one chunk), and each variant
+re-indexes the documents with its own chunk size automatically.
+
+For every question the script saves the answer, the contexts, the time for the whole answer, the
+retrieval time (including the reranker) and the tokens the answer used. The judge's tokens are
+counted too. The cost uses Groq's paid prices per million tokens: `gpt-oss-120b` $0.15 input and
+$0.60 output, `gpt-oss-20b` $0.075 and $0.30. On the free plan every run costs nothing.
+
+```
+python run_variants.py          runs A, B and C (finished variants are skipped)
+python run_variants.py B        runs only variant B
+python run_variants.py report   only builds the table and the chart from the saved results
+```
+
+It saves `results/variants_comparison.md` (the comparison table and the variant with the highest
+average score) and `results/variants_chart.png` (a bar chart of the 4 metrics for the 3 variants).
+The time in the table is the median per question, because a few calls wait for Groq's
+per-minute limit and would pull an average up.
+
+On Groq's free plan each model can use 200,000 tokens a day, and the 3 variants need more judge
+tokens than that, so the experiment takes more than one day. When the daily limit stops it,
+everything finished is already saved in `results/variants/A.json`, `B.json` and `C.json`, and the
+same command continues where it stopped. To run a variant again from the start, delete its file.
 
 ## Project structure
 
@@ -469,6 +510,7 @@ compare_pipeline.py  5 questions with the reranker off and on
 golden/              golden_30.jsonl, the validation note and the peer review sheet
 validate_golden.py   checks every golden answer against its source
 ragas_eval.py        runs the golden questions and scores them with RAGAS
+run_variants.py      runs 3 retrieval variants on the golden questions and compares them
 tests/               tests with a fake embedding model, a fake cross-encoder and a fake judge LLM
 .github/workflows/   runs the tests on GitHub for every push and pull request
 ```

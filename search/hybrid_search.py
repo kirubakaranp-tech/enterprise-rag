@@ -1,11 +1,11 @@
 from pathlib import Path
 
-from search_baselines import QUESTIONS, TOP_K, bm25_search, is_hit, vector_search
+from search.search_baselines import QUESTIONS, TOP_K, bm25_search, is_hit, vector_search
 
 RRF_K = 60
 CANDIDATES = 20
 WEIGHTS = [0.0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0]
-RESULTS_FILE = Path("results") / "hybrid_comparison.md"
+RESULTS_FILE = Path("results") / "search" / "hybrid_comparison.md"
 
 
 def fuse(bm25_results, vector_results, k=TOP_K, weight=0.5):
@@ -79,7 +79,7 @@ def main():
     lines += ["", "## Weight sweep", "", "| BM25 weight | Hybrid hits @3 |", "|---|---|"]
     for weight, hits in hits_by_weight.items():
         lines.append(f"| {weight:.1f} | {hits}/{total} |")
-    RESULTS_FILE.parent.mkdir(exist_ok=True)
+    RESULTS_FILE.parent.mkdir(parents=True, exist_ok=True)
     RESULTS_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Saved the tables in {RESULTS_FILE}")
 

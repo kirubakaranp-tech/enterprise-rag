@@ -26,4 +26,4 @@ jobs:
         run: python -m pytest
 
       - name: Check the golden dataset
-        run: python validate_golden.py
+        run: python -m evaluation.validate_golden

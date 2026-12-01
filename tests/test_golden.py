@@ -1,5 +1,5 @@
-import validate_golden
-from validate_golden import check_item, load_golden
+from evaluation import validate_golden
+from evaluation.validate_golden import check_item, load_golden
 
 
 def item(question, ground_truth, source, page):

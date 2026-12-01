@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from pdf_loader import load_pdf
+from ingestion.pdf_loader import load_pdf
 
 GOLDEN_FILE = Path("golden") / "golden_30.jsonl"
 PDF_FOLDER = Path("data") / "pdfs"

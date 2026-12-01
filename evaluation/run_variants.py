@@ -11,12 +11,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from openai import RateLimitError
 
-import llm
-import ragas_eval
-from config import check_config, load_config
-from ingest import ingest_all
-from pipeline import answer_question
-from validate_golden import load_golden
+from assistant import llm
+from assistant.config import check_config, load_config
+from assistant.pipeline import answer_question
+from evaluation import ragas_eval
+from evaluation.validate_golden import load_golden
+from ingestion.ingest import ingest_all
 
 VARIANTS = {
     "A": {"label": "chunk 256 + vector only",
@@ -37,9 +37,9 @@ METRIC_NAMES = {
     "context_recall": "Ctx-Recall",
 }
 COLORS = {"A": "#257de0", "B": "#f47230", "C": "#00b894"}
-VARIANTS_FOLDER = Path("results") / "variants"
-REPORT_FILE = Path("results") / "variants_comparison.md"
-CHART_FILE = Path("results") / "variants_chart.png"
+VARIANTS_FOLDER = Path("results") / "evaluation" / "variants"
+REPORT_FILE = Path("results") / "evaluation" / "variants_comparison.md"
+CHART_FILE = Path("results") / "evaluation" / "variants_chart.png"
 
 
 def settings_for(name):
@@ -192,7 +192,7 @@ def make_chart(summaries):
     axis.tick_params(colors="#555555", length=0)
     axis.legend(frameon=False, fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.08), ncol=len(names))
     figure.tight_layout()
-    CHART_FILE.parent.mkdir(exist_ok=True)
+    CHART_FILE.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(CHART_FILE)
     plt.close(figure)
 
@@ -269,7 +269,7 @@ def main(arguments):
             run_variant(name, items)
     except (ragas_eval.DailyLimitReached, RateLimitError) as error:
         print(f"\nStopped by Groq's rate limit:\n{error}")
-        print("Everything finished so far is saved in results/variants/.")
+        print("Everything finished so far is saved in results/evaluation/variants/.")
         print("Run the same command again later (tomorrow if the message says 'per day') and it continues where it stopped.")
         return None
     return report(len(items))

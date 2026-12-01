@@ -4,9 +4,9 @@ from types import SimpleNamespace
 import psycopg
 import pytest
 
-import router
-import sql_tools
-from sql_tools import count_employees, get_leave_balance, get_payslip, run_tool
+from assistant import router
+from database import sql_tools
+from database.sql_tools import count_employees, get_leave_balance, get_payslip, run_tool
 
 
 def database_available():

@@ -1,8 +1,8 @@
 import pytest
 
-import search_baselines
-from ingest import ingest_all
-from search_baselines import BM25Index, bm25_search, is_hit, tokenize, vector_search
+from ingestion.ingest import ingest_all
+from search import search_baselines
+from search.search_baselines import BM25Index, bm25_search, is_hit, tokenize, vector_search
 
 
 def test_tokenize_keeps_codes_and_ids_together():
@@ -48,5 +48,5 @@ def test_every_expected_answer_is_inside_one_chunk(data, monkeypatch):
 
 def test_an_empty_index_gives_a_clear_message(data, monkeypatch):
     monkeypatch.setattr(search_baselines, "_index", None)
-    with pytest.raises(RuntimeError, match="Run python ingest.py first"):
+    with pytest.raises(RuntimeError, match="Run python -m ingestion.ingest first"):
         bm25_search("What is policy HR-204 about?")

@@ -5,12 +5,11 @@ from pathlib import Path
 
 from openai import RateLimitError
 
-import ragas_eval
-import run_variants
-from config import check_config
-from ingest import ingest_all
-from pipeline import answer_question
-from validate_golden import load_golden
+from assistant.config import check_config
+from assistant.pipeline import answer_question
+from evaluation import ragas_eval, run_variants
+from evaluation.validate_golden import load_golden
+from ingestion.ingest import ingest_all
 
 WORST_COUNT = 8
 RECALL_LIMIT = 0.5
@@ -29,8 +28,8 @@ Answer in one to three short sentences.
 Context:
 {context}"""
 METRICS = list(run_variants.METRIC_NAMES)
-RESULTS_FILE = Path("results") / "failure_analysis.md"
-DATA_FILE = Path("results") / "failure_analysis.json"
+RESULTS_FILE = Path("results") / "evaluation" / "failure_analysis.md"
+DATA_FILE = Path("results") / "evaluation" / "failure_analysis.json"
 
 
 def question_score(score):
@@ -150,7 +149,7 @@ def write_report(variant, rows):
             before = average([question_score(row["before"]) for row in chosen])
             after = average([question_score(row["after"]) for row in chosen])
             lines.append(f"| {group} | {len(chosen)} | {change(before, after)} |")
-    RESULTS_FILE.parent.mkdir(exist_ok=True)
+    RESULTS_FILE.parent.mkdir(parents=True, exist_ok=True)
     RESULTS_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -161,10 +160,10 @@ def main(arguments, judge=None, embeddings=None):
     elif finished:
         variant = run_variants.pick_best(finished)
     else:
-        print("No finished variant yet. Run python run_variants.py first.")
+        print("No finished variant yet. Run python -m evaluation.run_variants first.")
         return None
     if variant not in finished:
-        print(f"Variant {variant} is not finished yet. Run python run_variants.py {variant} first.")
+        print(f"Variant {variant} is not finished yet. Run python -m evaluation.run_variants {variant} first.")
         return None
 
     items = load_golden()

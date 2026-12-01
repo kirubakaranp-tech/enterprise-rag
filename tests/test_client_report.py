@@ -4,11 +4,10 @@ import re
 import pymupdf
 import pytest
 
-import client_report
-import failure_analysis
-import llm
-import run_variants
-from tests.test_experiment_log import failure_rows, variant_state
+from assistant import llm
+from evaluation import failure_analysis, run_variants
+from reporting import client_report
+from tests.fakes import failure_rows, variant_state
 
 
 @pytest.fixture
@@ -52,7 +51,7 @@ def test_the_answer_to_trust_follows_the_score():
 
 def test_no_results_yet(report, capsys):
     assert client_report.main() is None
-    assert "Run python run_variants.py first" in capsys.readouterr().out
+    assert "Run python -m evaluation.run_variants first" in capsys.readouterr().out
     assert not client_report.REPORT_FILE.exists()
 
 

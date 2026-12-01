@@ -21,7 +21,7 @@ I did not use the chatbot's answers to build the ground truth.
 
 ## 2. A script checks every answer against its source
 
-`python validate_golden.py` checks all 30 lines:
+`python -m evaluation.validate_golden` checks all 30 lines:
 
 - Each line has exactly the fields `question`, `ground_truth`, `source` and `page`. The mix is
   15 PDF + 8 CSV + 7 SQL, with 5 `I don't know`.
@@ -29,7 +29,7 @@ I did not use the chatbot's answers to build the ground truth.
   (for example 18, 30, 10:30, E047, 2020-07-24) must appear on that page or row. A wrong page or a
   wrong number fails.
 - **SQL:** the script works out the tool result again from the CSV files, with the same rules as
-  `setup_db.py`:
+  `database/setup_db.py`:
   - total leave 18 / 10 / 6, minus the days used (never below 0)
   - deductions are 12% of gross plus 200
   - payslips exist only for 2026-01 to 2026-03
@@ -61,4 +61,4 @@ page, a wrong CSV row, a wrong leave balance, and an "I don't know" for data tha
 
 A colleague reviewed 10 of the 30 questions (5 PDF, 3 CSV, 2 SQL, including 3 `I don't know`) for
 clarity and correctness, using `peer_review.md`. Their comments and my changes are in that file.
-After every change, `python validate_golden.py` was run again and still showed 30/30.
+After every change, `python -m evaluation.validate_golden` was run again and still showed 30/30.

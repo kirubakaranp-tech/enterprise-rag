@@ -1,11 +1,11 @@
 from pathlib import Path
 
-from config import describe, load_config
-from ingest import ingest_all
-from pipeline import answer_question
-from search_baselines import is_hit
+from assistant.config import describe, load_config
+from assistant.pipeline import answer_question
+from ingestion.ingest import ingest_all
+from search.search_baselines import is_hit
 
-RESULTS_FILE = Path("results") / "pipeline_comparison.md"
+RESULTS_FILE = Path("results") / "evaluation" / "pipeline_comparison.md"
 
 QUESTIONS = [
     ("Can I keep my unused vacation days for next year?",
@@ -56,7 +56,7 @@ def main():
             f"| {number} | {clean(question)} | {clean(expected)} | {'on' if reranker else 'off'} | "
             f"{'Y' if found else 'N'} | {clean(result['answer'])} | {', '.join(result['sources'])} | ? |"
         )
-    RESULTS_FILE.parent.mkdir(exist_ok=True)
+    RESULTS_FILE.parent.mkdir(parents=True, exist_ok=True)
     RESULTS_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     for reranker in (False, True):

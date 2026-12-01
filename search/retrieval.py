@@ -1,6 +1,6 @@
-from hybrid_search import fuse
-from rerank import rerank
-from search_baselines import bm25_search, vector_search
+from search.hybrid_search import fuse
+from search.rerank import rerank
+from search.search_baselines import bm25_search, vector_search
 
 
 def retrieve(question, config):

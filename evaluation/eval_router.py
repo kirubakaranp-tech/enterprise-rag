@@ -1,10 +1,10 @@
 import time
 from pathlib import Path
 
-from router import answer_question
-from sql_tools import count_employees, get_leave_balance, get_payslip
+from assistant.router import answer_question
+from database.sql_tools import count_employees, get_leave_balance, get_payslip
 
-RESULTS_FILE = Path("results") / "router_eval.md"
+RESULTS_FILE = Path("results") / "evaluation" / "router_eval.md"
 PAUSE_SECONDS = 5
 
 
@@ -62,7 +62,7 @@ def main():
              "|---|---|---|---|---|---|"]
     for row in rows:
         lines.append("| " + " | ".join(" ".join(str(cell).split()).replace("|", "/") for cell in row) + " |")
-    RESULTS_FILE.parent.mkdir(exist_ok=True)
+    RESULTS_FILE.parent.mkdir(parents=True, exist_ok=True)
     RESULTS_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Saved the table in {RESULTS_FILE}")
 

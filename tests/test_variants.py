@@ -1,20 +1,11 @@
-import threading
-from http.server import HTTPServer
-
 import pytest
-from openai import AsyncOpenAI
-from ragas.llms import llm_factory
 
-import llm
-import pipeline
-import ragas_eval
-import rerank
-import run_variants
-import search_baselines
-from config import check_config
-from tests.test_ragas_eval import FakeEmbeddings, FakeJudge, fake_chat
-from tests.test_rerank import FakeCrossEncoder
-from validate_golden import load_golden
+from assistant import llm, pipeline
+from assistant.config import check_config
+from evaluation import ragas_eval, run_variants
+from evaluation.validate_golden import load_golden
+from search import rerank, search_baselines
+from tests.fakes import FakeCrossEncoder, FakeEmbeddings, fake_chat
 
 QUESTION_NUMBERS = [1, 2, 14, 24, 29]
 calls = []
@@ -28,16 +19,7 @@ def counted_chat(messages, tools=None):
 
 
 @pytest.fixture
-def counted_judge():
-    server = HTTPServer(("127.0.0.1", 0), FakeJudge)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    client = AsyncOpenAI(api_key="test", base_url=f"http://127.0.0.1:{server.server_port}/v1", max_retries=0)
-    yield llm_factory("openai/gpt-oss-20b", client=ragas_eval.count_judge_tokens(client), max_tokens=4096)
-    server.shutdown()
-
-
-@pytest.fixture
-def project(data, tmp_path, monkeypatch, counted_judge):
+def project(data, tmp_path, monkeypatch, judge):
     golden = load_golden()
     calls.clear()
     monkeypatch.setattr(run_variants, "load_golden", lambda: [golden[number - 1] for number in QUESTION_NUMBERS])
@@ -47,7 +29,7 @@ def project(data, tmp_path, monkeypatch, counted_judge):
     monkeypatch.setattr(pipeline, "run_tool", lambda name, arguments: {"emp_id": "E001", "days_left": 13})
     monkeypatch.setattr(llm, "MODEL", "openai/gpt-oss-120b")
     monkeypatch.setattr(ragas_eval, "JUDGE_MODEL", "openai/gpt-oss-20b")
-    monkeypatch.setattr(ragas_eval, "make_judge", lambda: counted_judge)
+    monkeypatch.setattr(ragas_eval, "make_judge", lambda: judge)
     monkeypatch.setattr(ragas_eval, "HuggingFaceEmbeddings", lambda model: FakeEmbeddings())
     monkeypatch.setattr(run_variants, "VARIANTS_FOLDER", tmp_path / "variants")
     monkeypatch.setattr(run_variants, "REPORT_FILE", tmp_path / "variants_comparison.md")

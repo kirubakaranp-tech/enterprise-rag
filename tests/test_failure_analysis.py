@@ -1,45 +1,12 @@
 import pytest
 
-import failure_analysis
-import llm
-import pipeline
-import ragas_eval
-import rerank
-import run_variants
-import search_baselines
-from tests.test_ragas_eval import FakeEmbeddings, fake_chat
-from tests.test_rerank import FakeCrossEncoder
-from tests.test_variants import counted_judge
-from validate_golden import load_golden
+from assistant import llm, pipeline
+from evaluation import failure_analysis, ragas_eval, run_variants
+from evaluation.validate_golden import load_golden
+from search import rerank, search_baselines
+from tests.fakes import GOOD, FakeCrossEncoder, FakeEmbeddings, fake_chat, fake_state
 
-GOOD = {"faithfulness": 0.9, "answer_relevancy": 0.9, "context_precision": 0.9, "context_recall": 0.9}
-WEAK = {
-    1: dict(GOOD, context_recall=0.2, context_precision=0.1),
-    2: dict(GOOD, faithfulness=0.3, answer_relevancy=0.4),
-    5: dict(GOOD, context_recall=0.0, faithfulness=0.5),
-    7: dict(GOOD, answer_relevancy=0.2),
-    10: dict(GOOD, context_recall=0.4),
-    16: dict(GOOD, faithfulness=0.6, answer_relevancy=0.5),
-    24: dict(GOOD, context_recall=0.0, context_precision=0.0),
-}
 prompts = []
-
-
-def fake_state(items):
-    answers, scores = [], []
-    for number, item in enumerate(items, start=1):
-        contexts = ["some chunk"]
-        if number == 26:
-            contexts.append("Result of get_payslip(E022, 2026-02): {}")
-        answers.append({"question": item["question"], "answer": "An answer.", "contexts": contexts,
-                        "ground_truth": item["ground_truth"], "seconds": 1.0, "retrieval_seconds": 0.1,
-                        "prompt_tokens": 10, "completion_tokens": 5})
-        if item["ground_truth"] == "I don't know":
-            scores.append({"no_answer_expected": True, "said_i_dont_know": number != 15})
-        else:
-            scores.append(WEAK.get(number, GOOD))
-    return {"variant": "C", "label": "chunk 512 + hybrid + reranker", "answers": answers, "scores": scores,
-            "judge_tokens": {"prompt_tokens": 0, "completion_tokens": 0}}
 
 
 def watching_chat(messages, tools=None):
@@ -48,7 +15,7 @@ def watching_chat(messages, tools=None):
 
 
 @pytest.fixture
-def project(data, tmp_path, monkeypatch, counted_judge):
+def project(data, tmp_path, monkeypatch, judge):
     prompts.clear()
     monkeypatch.setattr(run_variants, "VARIANTS_FOLDER", tmp_path / "variants")
     monkeypatch.setattr(failure_analysis, "RESULTS_FILE", tmp_path / "failure_analysis.md")
@@ -58,7 +25,7 @@ def project(data, tmp_path, monkeypatch, counted_judge):
     monkeypatch.setattr(pipeline, "chat", watching_chat)
     monkeypatch.setattr(pipeline, "run_tool", lambda name, arguments: {"emp_id": "E001", "days_left": 13})
     monkeypatch.setattr(llm, "MODEL", "openai/gpt-oss-120b")
-    monkeypatch.setattr(ragas_eval, "make_judge", lambda: counted_judge)
+    monkeypatch.setattr(ragas_eval, "make_judge", lambda: judge)
     monkeypatch.setattr(ragas_eval, "HuggingFaceEmbeddings", lambda model: FakeEmbeddings())
     run_variants.save_state(fake_state(load_golden()))
 
@@ -93,7 +60,7 @@ def test_missing_sql_tool_and_wrong_i_dont_know_are_generation_failures():
 def test_no_finished_variant(data, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(run_variants, "VARIANTS_FOLDER", tmp_path / "empty")
     assert failure_analysis.main([]) is None
-    assert "Run python run_variants.py first" in capsys.readouterr().out
+    assert "Run python -m evaluation.run_variants first" in capsys.readouterr().out
 
 
 def test_the_8_worst_questions_are_fixed_and_scored_again(project):

@@ -5,9 +5,9 @@ results in `results/`, so run it again after every new experiment and commit it 
 
 | # | Date | Experiment | Configuration change | Metrics | What changed | Decision | Learning |
 |---|---|---|---|---|---|---|---|
-| 1 | 2026-11-26 | BM25 vs vector search | BM25 only vs vector only (chunk 300, top 3, 10 test questions) | hit rate @3: BM25 6/10, vector 8/10 | first baseline | keep both methods and combine them | BM25 wins on exact codes and employee IDs, vectors win on reworded questions. |
-| 2 | 2026-11-26 | Hybrid search (RRF) | BM25 + vector with reciprocal rank fusion (k = 60), BM25 weight 0.0 to 1.0 | hit rate @3: hybrid 8/10 at weight 0.5 | hybrid 8/10 vs vector 8/10 (+0) | keep BM25 weight 0.5 | With k = 60 rank 1 and rank 3 score almost the same, so chunks found by both methods push out a top hit found by only one. |
-| 3 | 2026-11-30 | Cross-encoder reranker | cross-encoder/ms-marco-MiniLM-L-6-v2 reranks the hybrid top 20 | hit rate @3: 10/10, correct chunk avg rank 1.1, +236 ms per question | hit rate 8/10 -> 10/10, avg rank 2.0 -> 1.1 | reranker on by default | Reading the question and the chunk together fixes the order RRF got wrong, for about a quarter of a second. |
+| 1 | 2026-12-01 | BM25 vs vector search | BM25 only vs vector only (chunk 300, top 3, 10 test questions) | hit rate @3: BM25 6/10, vector 8/10 | first baseline | keep both methods and combine them | BM25 wins on exact codes and employee IDs, vectors win on reworded questions. |
+| 2 | 2026-12-01 | Hybrid search (RRF) | BM25 + vector with reciprocal rank fusion (k = 60), BM25 weight 0.0 to 1.0 | hit rate @3: hybrid 8/10 at weight 0.5 | hybrid 8/10 vs vector 8/10 (+0) | keep BM25 weight 0.5 | With k = 60 rank 1 and rank 3 score almost the same, so chunks found by both methods push out a top hit found by only one. |
+| 3 | 2026-12-01 | Cross-encoder reranker | cross-encoder/ms-marco-MiniLM-L-6-v2 reranks the hybrid top 20 | hit rate @3: 10/10, correct chunk avg rank 1.1, +236 ms per question | hit rate 8/10 -> 10/10, avg rank 2.0 -> 1.1 | reranker on by default | Reading the question and the chunk together fixes the order RRF got wrong, for about a quarter of a second. |
 | 4 | - | Variant A | chunk 256 + vector only | not run yet: `python -m evaluation.run_variants A` |  |  |  |
 | 5 | - | Variant B | chunk 512 + hybrid | not run yet: `python -m evaluation.run_variants B` |  |  |  |
 | 6 | - | Variant C | chunk 512 + hybrid + reranker | not run yet: `python -m evaluation.run_variants C` |  |  |  |
@@ -17,7 +17,7 @@ results in `results/`, so run it again after every new experiment and commit it 
 
 | Item | Version |
 |---|---|
-| Code (git commit) | 4a023c5 (with uncommitted code changes) |
+| Code (git commit) | 8dbc78a |
 | Python | 3.13.5 |
 | Operating system | Windows-11-10.0.26200-SP0 |
 | Answer LLM | openai/gpt-oss-120b on Groq |
@@ -28,19 +28,22 @@ results in `results/`, so run it again after every new experiment and commit it 
 
 | Library | Version |
 |---|---|
-| chromadb | 1.5.9 |
-| rank-bm25 | 0.2.2 |
-| sentence-transformers | 6.3.0 |
-| torch | 2.15.0 |
-| ragas | 0.4.4 |
-| instructor | 1.18.0 |
-| openai | 3.60.0 |
 | pymupdf | 1.28.2 |
 | pandas | 2.3.2 |
+| chromadb | 1.5.9 |
+| rank_bm25 | 0.2.2 |
+| sentence-transformers | 6.3.0 |
 | psycopg | 3.2.9 |
-| pyyaml | 6.0.3 |
+| psycopg-binary | 3.2.9 |
+| openai | 3.60.0 |
 | python-dotenv | 1.2.4 |
+| pyyaml | 6.0.3 |
+| ragas | 0.4.4 |
 | matplotlib | 3.11.2 |
+| reportlab | 4.4.4 |
+| pytest | 9.1.1 |
+| torch | 2.15.0 |
+| instructor | 1.18.0 |
 | huggingface-hub | 2.4.0 |
 
 The same library versions are in `requirements-lock.txt`: `pip install -r requirements-lock.txt` installs them exactly.

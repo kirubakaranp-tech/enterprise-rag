@@ -2,15 +2,13 @@ from types import SimpleNamespace
 
 import pytest
 
-import compare_pipeline
-import pipeline
-import registry
-import rerank
-import retrieval
-import search_baselines
-from config import check_config, describe, load_config
-from ingest import ingest_all
-from tests.test_rerank import FakeCrossEncoder
+from assistant import pipeline
+from assistant.config import check_config, describe, load_config
+from evaluation import compare_pipeline
+from ingestion import registry
+from ingestion.ingest import ingest_all
+from search import rerank, retrieval, search_baselines
+from tests.fakes import FakeCrossEncoder
 
 CONFIG = {
     "use_bm25": True,

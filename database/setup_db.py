@@ -57,7 +57,7 @@ def main():
             print(f"Created database {DATABASE_NAME}")
 
     with psycopg.connect(make_conninfo(admin_url, dbname=DATABASE_NAME), autocommit=True) as conn:
-        conn.execute(Path("sql/hr_db.sql").read_text(encoding="utf-8"))
+        conn.execute(Path("database") / "hr_db.sql".read_text(encoding="utf-8"))
         count = load_data(conn)
         print(f"Loaded {count} employees with leave balances and payslips for {', '.join(MONTHS)}")
 

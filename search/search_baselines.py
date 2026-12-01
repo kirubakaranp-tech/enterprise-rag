@@ -3,9 +3,9 @@ from pathlib import Path
 
 from rank_bm25 import BM25Okapi
 
-from vector_store import get_collection
+from ingestion.vector_store import get_collection
 
-RESULTS_FILE = Path("results") / "retrieval_comparison.md"
+RESULTS_FILE = Path("results") / "search" / "retrieval_comparison.md"
 TOP_K = 3
 
 QUESTIONS = [
@@ -32,7 +32,7 @@ def load_chunks():
     for chunk_id, text, metadata in zip(stored["ids"], stored["documents"], stored["metadatas"]):
         chunks.append({"id": chunk_id, "text": text, "source": metadata["source"]})
     if not chunks:
-        raise RuntimeError("The vector store is empty. Run python ingest.py first.")
+        raise RuntimeError("The vector store is empty. Run python -m ingestion.ingest first.")
     return chunks
 
 
@@ -87,7 +87,7 @@ def main():
              "| Question | Type | BM25 hit (Y/N) | Vector hit (Y/N) |", "|---|---|---|---|"]
     for kind, question, bm25_hit, vector_hit in rows:
         lines.append(f"| {question} | {kind} | {'Y' if bm25_hit else 'N'} | {'Y' if vector_hit else 'N'} |")
-    RESULTS_FILE.parent.mkdir(exist_ok=True)
+    RESULTS_FILE.parent.mkdir(parents=True, exist_ok=True)
     RESULTS_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Saved the table in {RESULTS_FILE}")
 

@@ -2,12 +2,12 @@ import json
 import sys
 import time
 
-from config import describe, load_config
-from ingest import ingest_all
-from llm import chat
-from retrieval import retrieve
-from router import describe_call
-from sql_tools import TOOL_SCHEMAS, run_tool
+from assistant.config import describe, load_config
+from assistant.llm import chat
+from assistant.router import describe_call
+from database.sql_tools import TOOL_SCHEMAS, run_tool
+from ingestion.ingest import ingest_all
+from search.retrieval import retrieve
 
 MAX_TOOL_ROUNDS = 4
 

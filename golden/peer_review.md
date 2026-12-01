@@ -8,7 +8,7 @@ Please check 10 of the 30 questions in `golden_30.jsonl`. For each one:
 2. **Correct?** Open the source and check the ground truth.
    - PDF: open the file in `data/pdfs/` at the given page.
    - CSV: open the file in `data/csv/`. The row number is the line number, and the header is line 1.
-   - SQL (`hr_db: ...`): run the tool, for example `python router.py "<question>"`, or ask the author to show the CSV rows behind it.
+   - SQL (`hr_db: ...`): run the tool, for example `python -m assistant.router "<question>"`, or ask the author to show the CSV rows behind it.
    - "I don't know": try to find the answer anywhere in the source. It should not be there.
 3. Write a comment if something is unclear, wrong or could be read in two ways.
 

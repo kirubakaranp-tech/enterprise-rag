@@ -1,15 +1,6 @@
-import rerank
-import search_baselines
-from ingest import ingest_all
-
-
-class FakeCrossEncoder:
-    def predict(self, pairs):
-        scores = []
-        for query, text in pairs:
-            query_words = set(query.lower().split())
-            scores.append(sum(1 for word in text.lower().split() if word in query_words))
-        return scores
+from ingestion.ingest import ingest_all
+from search import rerank, search_baselines
+from tests.fakes import FakeCrossEncoder
 
 
 def chunk(chunk_id, text, source="test"):

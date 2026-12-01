@@ -2,12 +2,12 @@ import importlib
 import time
 from pathlib import Path
 
-from hybrid_search import CANDIDATES, hybrid_search
-from search_baselines import QUESTIONS, TOP_K
+from search.hybrid_search import CANDIDATES, hybrid_search
+from search.search_baselines import QUESTIONS, TOP_K
 
 MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 KEEP = 5
-RESULTS_FILE = Path("results") / "rerank_comparison.md"
+RESULTS_FILE = Path("results") / "search" / "rerank_comparison.md"
 
 _model = None
 
@@ -92,7 +92,7 @@ def main():
     for question, before, after, search_ms, rerank_ms in rows:
         in_top = "Y" if after and after <= KEEP else "N"
         lines.append(f"| {question} | {show(before)} | {show(after)} | {in_top} | {rerank_ms:.0f} |")
-    RESULTS_FILE.parent.mkdir(exist_ok=True)
+    RESULTS_FILE.parent.mkdir(parents=True, exist_ok=True)
     RESULTS_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Saved the table in {RESULTS_FILE}")
 

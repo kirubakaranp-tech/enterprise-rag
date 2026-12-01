@@ -33,7 +33,7 @@ Each task was built on its own branch and merged into `main` with a pull request
 
 ```mermaid
 flowchart LR
-    PDF["Policy PDFs"] --> ING["ingest.py<br/>chunks + sha256 registry"]
+    PDF["Policy PDFs"] --> ING["ingestion/ingest.py<br/>chunks + sha256 registry"]
     CSV["CSV exports"] --> ING
     ING --> STORE[("Chroma")]
     Q["Question"] --> BM25["BM25 search"]
@@ -48,7 +48,7 @@ flowchart LR
     LLM --> ANSWER["Answer + sources"]
 ```
 
-1. `ingest.py` reads the PDFs page by page, turns every CSV row into a sentence, splits the text into
+1. `ingestion/ingest.py` reads the PDFs page by page, turns every CSV row into a sentence, splits the text into
    chunks and stores them in Chroma. Unchanged files are skipped.
 2. For a question, BM25 and vector search each return 20 candidates, rank fusion merges the two
    lists and the cross-encoder keeps the best 3.
@@ -60,13 +60,13 @@ flowchart LR
 
 | Step | Result | Details |
 |---|---|---|
-| BM25 vs vector search | hit rate @3: BM25 6/10, vector 8/10 | `results/retrieval_comparison.md` |
-| Hybrid search (RRF, weight 0.5) | hit rate @3: 8/10 | `results/hybrid_comparison.md` |
-| Hybrid + cross-encoder reranker | hit rate @3: 10/10, correct chunk at average rank 1.1 instead of 2.0, +236 ms per question | `results/rerank_comparison.md` |
+| BM25 vs vector search | hit rate @3: BM25 6/10, vector 8/10 | `results/search/retrieval_comparison.md` |
+| Hybrid search (RRF, weight 0.5) | hit rate @3: 8/10 | `results/search/hybrid_comparison.md` |
+| Hybrid + cross-encoder reranker | hit rate @3: 10/10, correct chunk at average rank 1.1 instead of 2.0, +236 ms per question | `results/search/rerank_comparison.md` |
 | Golden dataset | 30 questions (15 PDF, 8 CSV, 7 SQL, 5 not answerable), 30/30 answers verified in the source | `golden/` |
 
 The router evaluation, the reranker on/off answer comparison and the RAGAS scores are created by
-`eval_router.py`, `compare_pipeline.py` and `ragas_eval.py`. They call the LLM, so they need a Groq
+`evaluation/eval_router.py`, `evaluation/compare_pipeline.py` and `evaluation/ragas_eval.py`. They call the LLM, so they need a Groq
 key in `.env`.
 
 ## Setup
@@ -86,8 +86,11 @@ check work without it.
 
 ## Run
 
+Run every command from the project folder. `python -m ingestion.ingest` runs the file
+`ingestion/ingest.py`.
+
 ```
-python ingest.py
+python -m ingestion.ingest
 ```
 
 The first run downloads the embedding model (about 80 MB) if it is not on your PC yet.
@@ -111,32 +114,32 @@ Skipped (unchanged): 6 | Time: 0s
 Then the router:
 
 ```
-python setup_db.py
-python router.py "How many earned leave days does E001 have left?"
-python eval_router.py
+python -m database.setup_db
+python -m assistant.router "How many earned leave days does E001 have left?"
+python -m evaluation.eval_router
 ```
 
 Then the search comparisons:
 
 ```
-python search_baselines.py
-python hybrid_search.py
-python rerank.py
-python compare_pipeline.py
+python -m search.search_baselines
+python -m search.hybrid_search
+python -m search.rerank
+python -m evaluation.compare_pipeline
 ```
 
-The first `rerank.py` run downloads the cross-encoder (about 90 MB).
+The first `search/rerank.py` run downloads the cross-encoder (about 90 MB).
 
 Then the evaluation:
 
 ```
-python validate_golden.py
-python ragas_eval.py 5
-python ragas_eval.py
-python run_variants.py
-python failure_analysis.py
-python experiment_log.py
-python client_report.py
+python -m evaluation.validate_golden
+python -m evaluation.ragas_eval 5
+python -m evaluation.ragas_eval
+python -m evaluation.run_variants
+python -m evaluation.failure_analysis
+python -m reporting.experiment_log
+python -m reporting.client_report
 ```
 
 ## Multi-source ingestion
@@ -175,7 +178,7 @@ clone or after deleting `chroma_db/`. `index_registry.json` is local state, so i
 
 ### Mock HR database
 
-`setup_db.py` creates the PostgreSQL database `hr_db` from the two CSV files, so the numbers match:
+`database/setup_db.py` creates the PostgreSQL database `hr_db` from the two CSV files, so the numbers match:
 
 | Table | What is in it |
 |---|---|
@@ -185,7 +188,7 @@ clone or after deleting `chroma_db/`. `index_registry.json` is local state, so i
 
 It also creates the user `hr_readonly`, which can only read.
 
-### Three safe tools (`sql_tools.py`)
+### Three safe tools (`database/sql_tools.py`)
 
 | Tool | Checks before the query runs |
 |---|---|
@@ -196,7 +199,7 @@ It also creates the user `hr_readonly`, which can only read.
 Every tool runs one fixed query with placeholders on a read-only connection. A bad value never
 reaches the database, and an unknown tool name returns an error instead of running anything.
 
-### The router (`router.py`)
+### The router (`assistant/router.py`)
 
 1. The model first decides the route with one word:
    - **rag** for a question about policies, answered from the PDF chunks in Chroma
@@ -210,14 +213,14 @@ reaches the database, and an unknown tool name returns an error instead of runni
 
 ### Evaluation
 
-`eval_router.py` asks 8 questions (3 policy, 3 data, 2 mixed) and saves the table
+`evaluation/eval_router.py` asks 8 questions (3 policy, 3 data, 2 mixed) and saves the table
 `Question | Route chosen | Correct route (Y/N) | Answer correct (Y/N)` with the answers and sources in
-`results/router_eval.md`. The expected numbers for the data questions are read from the
+`results/evaluation/router_eval.md`. The expected numbers for the data questions are read from the
 database, so the check always matches the data.
 
 ## BM25 and vector search baselines
 
-`search_baselines.py` compares two ways of finding chunks:
+`search/search_baselines.py` compares two ways of finding chunks:
 
 - `bm25_search(query, k)`: a BM25 index (`rank_bm25`) over all chunks in Chroma. The text is split
   into lowercase words, and codes like `HR-204`, ids like `E047` and dates stay as one word.
@@ -225,17 +228,17 @@ database, so the check always matches the data.
 
 It asks 10 questions: 5 that need an exact keyword (policy codes, an employee id, a date, a product
 name) and 5 that only match by meaning. A hit means the chunk with the answer is in the top 3.
-The table `Question | BM25 hit (Y/N) | Vector hit (Y/N)` is saved in `results/retrieval_comparison.md`.
+The table `Question | BM25 hit (Y/N) | Vector hit (Y/N)` is saved in `results/search/retrieval_comparison.md`.
 
 ```
-python ingest.py
-python search_baselines.py
+python -m ingestion.ingest
+python -m search.search_baselines
 ```
 
 ### Results
 
 Hit rate at top 3 with the real embedding model: **BM25 6/10, vector 8/10**
-(full table in `results/retrieval_comparison.md`).
+(full table in `results/search/retrieval_comparison.md`).
 
 ### Where each one wins
 
@@ -246,7 +249,7 @@ Hit rate at top 3 with the real embedding model: **BM25 6/10, vector 8/10**
 
 ## Hybrid search with rank fusion
 
-`hybrid_search.py` combines both result lists with Reciprocal Rank Fusion. Each method returns its
+`search/hybrid_search.py` combines both result lists with Reciprocal Rank Fusion. Each method returns its
 top 20 chunks, and every chunk gets points for its rank in each list:
 
 ```
@@ -257,9 +260,9 @@ score = weight * 1 / (60 + rank in BM25)  +  (1 - weight) * 1 / (60 + rank in ve
 - With `weight=0.5` this is plain RRF, `sum(1 / (60 + rank))`, just halved, so the order is the same.
 - A chunk that both methods find gets points twice, so it moves to the top.
 
-`python hybrid_search.py` re-runs the same 10 questions, tries the weights 0.0 to 1.0, picks the best
+`python -m search.hybrid_search` re-runs the same 10 questions, tries the weights 0.0 to 1.0, picks the best
 one and compares the hit rate at top 3 of BM25, vector and hybrid search. If several weights tie,
-the one closest to 0.5 wins. The results are saved in `results/hybrid_comparison.md`.
+the one closest to 0.5 wins. The results are saved in `results/search/hybrid_comparison.md`.
 
 ### Results
 
@@ -293,18 +296,18 @@ also lose a few answers that a single method had.
 
 ## Cross-encoder reranking
 
-`rerank.py` adds a second step after hybrid search:
+`search/rerank.py` adds a second step after hybrid search:
 
 1. Hybrid search (weight 0.5) returns the top 20 chunks.
 2. The cross-encoder `cross-encoder/ms-marco-MiniLM-L-6-v2` reads the question together with each of
    the 20 chunks and gives every pair a relevance score.
 3. The chunks are sorted by that score and we keep the top 5.
 
-`python rerank.py` runs the same 10 questions. For each one it prints the position of the correct
+`python -m search.rerank` runs the same 10 questions. For each one it prints the position of the correct
 chunk before and after reranking and how many milliseconds the reranking took. At the end it prints
 the average rank before and after, the extra latency per question, and the hit rate at top 3 with and
 without reranking. If the correct chunk is not in the hybrid top 20, it is shown as `-` and left out
-of the averages. The results are saved in `results/rerank_comparison.md`.
+of the averages. The results are saved in `results/search/rerank_comparison.md`.
 
 ### Results
 
@@ -337,7 +340,7 @@ question on the CPU, and that time is the extra latency.
 
 ## Configurable retrieval pipeline
 
-The retrieval settings live in `config.yaml`, not in the code. `config.py` reads the file and stops
+The retrieval settings live in `config.yaml`, not in the code. `assistant/config.py` reads the file and stops
 with a clear message if a setting is missing, unknown or has the wrong type.
 
 | Setting | Meaning |
@@ -350,20 +353,20 @@ with a clear message if a setting is missing, unknown or has the wrong type.
 | `bm25_weight` | share of BM25 in the hybrid score |
 | `chunk_size` | maximum characters per PDF chunk |
 
-The end-to-end pipeline (`pipeline.py`) is: ingest (unchanged files are skipped) -> retrieve with the
+The end-to-end pipeline (`assistant/pipeline.py`) is: ingest (unchanged files are skipped) -> retrieve with the
 settings -> rerank if `use_reranker` is on -> keep `top_k` chunks -> the LLM answers only from them,
-and from the SQL tools for questions about employee data. `retrieval.py` picks hybrid, BM25 only or
+and from the SQL tools for questions about employee data. `search/retrieval.py` picks hybrid, BM25 only or
 vector only from the two `use_` flags. The registry also saves the `chunk_size`, so changing it
 re-indexes every file on the next run.
 
 ```
-python pipeline.py "Can I keep my unused vacation days for next year?"
+python -m assistant.pipeline "Can I keep my unused vacation days for next year?"
 ```
 
 ### Reranker on vs off
 
-`python compare_pipeline.py` answers 5 questions twice, with `use_reranker` off and on, and keeps the
-other settings from `config.yaml`. It saves `results/pipeline_comparison.md` with the expected answer,
+`python -m evaluation.compare_pipeline` answers 5 questions twice, with `use_reranker` off and on, and keeps the
+other settings from `config.yaml`. It saves `results/evaluation/pipeline_comparison.md` with the expected answer,
 whether the answer chunk reached the LLM, the answer and its sources. The Quality column is graded by
 hand: correct / partly correct / wrong.
 
@@ -399,7 +402,7 @@ For CSV questions `page` is the row number in the file, and for SQL questions `s
 call (for example `hr_db: get_payslip(E022, 2026-02)`) and `page` is `null`.
 
 ```
-python validate_golden.py
+python -m evaluation.validate_golden
 ```
 
 The script checks every answer against its source: the numbers, dates and codes must be on the
@@ -409,11 +412,11 @@ validated, and `golden/peer_review.md` is the review sheet for 10 of the questio
 
 ## RAGAS evaluation
 
-`ragas_eval.py` evaluates the whole assistant on the golden dataset with RAGAS 0.4:
+`evaluation/ragas_eval.py` evaluates the whole assistant on the golden dataset with RAGAS 0.4:
 
 1. `run_pipeline_for_dataset()` asks every golden question to the pipeline (retrieval from
    `config.yaml`, the reranker and the SQL tools) and saves `question`, `answer`, `contexts` and
-   `ground_truth` in `results/ragas_run.jsonl`. The contexts are the retrieved chunks plus the
+   `ground_truth` in `results/evaluation/ragas_run.jsonl`. The contexts are the retrieved chunks plus the
    results of any SQL tool the LLM called.
 2. A judge LLM scores each answer with 4 metrics:
 
@@ -441,18 +444,18 @@ validated, and `golden/peer_review.md` is the review sheet for 10 of the questio
   `I don't know`.
 
 ```
-python ragas_eval.py 5     first 5 questions, to test the setup
-python ragas_eval.py       all 30 questions
+python -m evaluation.ragas_eval 5     first 5 questions, to test the setup
+python -m evaluation.ragas_eval       all 30 questions
 ```
 
 It prints the 4 metrics for each question and the averages, and saves the table in
-`results/ragas_results.md`. If Groq's daily limit for the judge is used up, it stops with a message;
+`results/evaluation/ragas_results.md`. If Groq's daily limit for the judge is used up, it stops with a message;
 run it again the next day and the cached calls are not paid again. If a metric fails for a question (for example the judge returned bad
 JSON), the error is printed, the score is shown as `n/a` and the average uses the other questions.
 
 ## Configuration variants
 
-`run_variants.py` is a controlled experiment. Three retrieval settings answer the same 30 golden
+`evaluation/run_variants.py` is a controlled experiment. Three retrieval settings answer the same 30 golden
 questions with the same LLM, prompt, judge, `top_k` (3) and `candidates` (20), and RAGAS scores each
 of them. Only these settings change:
 
@@ -473,24 +476,24 @@ counted too. The cost uses Groq's paid prices per million tokens: `gpt-oss-120b`
 $0.60 output, `gpt-oss-20b` $0.075 and $0.30. On the free plan every run costs nothing.
 
 ```
-python run_variants.py          runs A, B and C (finished variants are skipped)
-python run_variants.py B        runs only variant B
-python run_variants.py report   only builds the table and the chart from the saved results
+python -m evaluation.run_variants          runs A, B and C (finished variants are skipped)
+python -m evaluation.run_variants B        runs only variant B
+python -m evaluation.run_variants report   only builds the table and the chart from the saved results
 ```
 
-It saves `results/variants_comparison.md` (the comparison table and the variant with the highest
-average score) and `results/variants_chart.png` (a bar chart of the 4 metrics for the 3 variants).
+It saves `results/evaluation/variants_comparison.md` (the comparison table and the variant with the highest
+average score) and `results/evaluation/variants_chart.png` (a bar chart of the 4 metrics for the 3 variants).
 The time in the table is the median per question, because a few calls wait for Groq's
 per-minute limit and would pull an average up.
 
 On Groq's free plan each model can use 200,000 tokens a day, and the 3 variants need more judge
 tokens than that, so the experiment takes more than one day. When the daily limit stops it,
-everything finished is already saved in `results/variants/A.json`, `B.json` and `C.json`, and the
+everything finished is already saved in `results/evaluation/variants/A.json`, `B.json` and `C.json`, and the
 same command continues where it stopped. To run a variant again from the start, delete its file.
 
 ## Failure analysis
 
-`failure_analysis.py` takes the best variant from `run_variants.py` (the one with the highest average
+`evaluation/failure_analysis.py` takes the best variant from `evaluation/run_variants.py` (the one with the highest average
 of the 4 metrics), finds its 8 worst questions (lowest average of their 4 RAGAS scores, or a wrong
 `I don't know`) and sorts each one into a type:
 
@@ -504,12 +507,12 @@ RAGAS. The report shows the reason for every question, the answer before and aft
 before -> after and the average change for each type.
 
 ```
-python failure_analysis.py      uses the best finished variant
-python failure_analysis.py C    uses variant C
+python -m evaluation.failure_analysis      uses the best finished variant
+python -m evaluation.failure_analysis C    uses variant C
 ```
 
-It saves `results/failure_analysis.md` (the failure table and the before/after scores) and
-`results/failure_analysis.json` (all the answers, contexts and scores).
+It saves `results/evaluation/failure_analysis.md` (the failure table and the before/after scores) and
+`results/evaluation/failure_analysis.json` (all the answers, contexts and scores).
 
 ### What I would still improve with more time
 
@@ -533,7 +536,7 @@ change, the metrics, what changed compared with the experiment before, the decis
 learning. It covers the search experiments (BM25 vs vector, hybrid, reranker), the 3 variants and
 the failure-fix re-run.
 
-`python experiment_log.py` writes it from the saved results in `results/`, so the numbers in the log
+`python -m reporting.experiment_log` writes it from the saved results in `results/`, so the numbers in the log
 are always the numbers of the real runs. An experiment without results yet is listed as
 `not run yet` with the command that runs it. The date of each row is the date its result file was
 committed (or saved, if it is not committed yet).
@@ -549,61 +552,78 @@ For reproducibility the log also records:
 - the default settings from `config.yaml`
 - a sha256 of every input file (the golden dataset, the PDFs and the CSVs)
 
-After every new experiment: commit the code, run `python experiment_log.py`, and commit
+After every new experiment: commit the code, run `python -m reporting.experiment_log`, and commit
 `experiments.md` and `requirements-lock.txt` together with the new results.
 
 ## Client report
 
-`python client_report.py` writes a 2-page report for a non-technical client from the saved results:
+`python -m reporting.client_report` writes a 2-page report for a non-technical client from the saved results:
 
-- `results/client_report.pdf`: the summary in business terms (for example "faithfulness 0.89" becomes
+- `results/report/client_report.pdf`: the summary in business terms (for example "faithfulness 0.89" becomes
   "about 9 out of 10 answers are fully supported by company documents"), the 4 measures in plain words,
   retrieval precision explained with a librarian example and compared across the 3 set-ups, one chart,
   the recommended configuration with its speed and cost per 1,000 questions, "Can we trust it?",
   "What if it is wrong?", known limitations and next steps
-- `results/client_chart.png`: the chart, with plain labels instead of metric names
-- `results/client_presentation_notes.md`: what to say in each minute of a 5-minute presentation,
+- `results/report/client_chart.png`: the chart, with plain labels instead of metric names
+- `results/report/client_presentation_notes.md`: what to say in each minute of a 5-minute presentation,
   and short answers to "Can we trust it?" and "What if it is wrong?"
 
 The answer to "Can we trust it?" and the recommendation follow the real faithfulness score: "Mostly"
-from 0.85, "Partly" from 0.7, otherwise "Not on its own yet". Run it after `run_variants.py` (and
-`failure_analysis.py`, which adds the before/after of the fixes).
+from 0.85, "Partly" from 0.7, otherwise "Not on its own yet". Run it after `evaluation/run_variants.py` (and
+`evaluation/failure_analysis.py`, which adds the before/after of the fixes).
 
 ## Project structure
 
+The code is grouped by stage, one folder per stage. Run every command from the project folder with
+`python -m folder.file` (without `.py`), for example `python -m ingestion.ingest`.
+
 ```
-data/pdfs/           the 4 policy PDFs
-data/csv/            the 2 CSV exports
-pdf_loader.py        reads a PDF page by page with its section heading
-csv_loader.py        turns CSV rows into sentences
-chunking.py          splits text into chunks
-registry.py          sha256 hashes and index_registry.json
-vector_store.py      saves chunks in Chroma
-ingest.py            runs everything and prints the summary
-sql/hr_db.sql        the tables of the mock HR database
-setup_db.py          creates hr_db from the CSV files and the read-only user
-sql_tools.py         the 3 safe SQL tools
-rag_search.py        finds the best policy chunks
-router.py            chooses rag, sql or both and writes the answer with sources
-eval_router.py       tests 8 questions and saves the results table
-search_baselines.py  BM25 and vector search, compared on 10 questions
-hybrid_search.py     combines both with reciprocal rank fusion and picks the best weight
-rerank.py            reranks the hybrid top 20 with a cross-encoder and keeps the top 5
-config.yaml          the retrieval settings
-config.py            reads and checks config.yaml
-retrieval.py         BM25, vector or hybrid search, with or without the reranker
-pipeline.py          end to end: ingest, retrieve, answer with the LLM
-compare_pipeline.py  5 questions with the reranker off and on
-golden/              golden_30.jsonl, the validation note and the peer review sheet
-validate_golden.py   checks every golden answer against its source
-ragas_eval.py        runs the golden questions and scores them with RAGAS
-run_variants.py      runs 3 retrieval variants on the golden questions and compares them
-failure_analysis.py  finds the 8 worst questions, fixes them by type and scores them again
-experiment_log.py    writes experiments.md and requirements-lock.txt from the saved results
-experiments.md       the experiment log
-client_report.py     writes the 2-page client report, its chart and the presentation notes
-tests/               tests with a fake embedding model, a fake cross-encoder and a fake judge LLM
-.github/workflows/   runs the tests on GitHub for every push and pull request
+enterprise-rag/
+├── ingestion/                 read the documents and fill the vector store
+│   ├── pdf_loader.py          reads a PDF page by page with its section heading
+│   ├── csv_loader.py          turns CSV rows into sentences
+│   ├── chunking.py            splits text into chunks
+│   ├── registry.py            sha256 hashes and index_registry.json
+│   ├── vector_store.py        saves chunks in Chroma
+│   └── ingest.py              runs everything and prints the summary
+├── database/                  the mock HR database
+│   ├── hr_db.sql              the tables
+│   ├── setup_db.py            creates hr_db from the CSV files and the read-only user
+│   └── sql_tools.py           the 3 safe SQL tools
+├── search/                    finding the right chunks
+│   ├── search_baselines.py    BM25 and vector search, compared on 10 questions
+│   ├── hybrid_search.py       combines both with reciprocal rank fusion and picks the best weight
+│   ├── rerank.py              reranks the hybrid top 20 with a cross-encoder
+│   └── retrieval.py           BM25, vector or hybrid search, with or without the reranker
+├── assistant/                 answering questions
+│   ├── config.py              reads and checks config.yaml
+│   ├── llm.py                 calls the LLM on Groq and counts the tokens
+│   ├── rag_search.py          finds the best policy chunks for the router
+│   ├── router.py              chooses rag, sql or both and writes the answer with sources
+│   └── pipeline.py            end to end: ingest, retrieve, answer with the LLM and the SQL tools
+├── evaluation/                measuring the quality
+│   ├── eval_router.py         tests the router on 8 questions
+│   ├── compare_pipeline.py    5 questions with the reranker off and on
+│   ├── validate_golden.py     checks every golden answer against its source
+│   ├── ragas_eval.py          runs the golden questions and scores them with RAGAS
+│   ├── run_variants.py        runs 3 retrieval variants and compares them
+│   └── failure_analysis.py    finds the 8 worst questions, fixes them by type and scores them again
+├── reporting/                 telling the results
+│   ├── experiment_log.py      writes experiments.md and requirements-lock.txt
+│   └── client_report.py       writes the 2-page client report, its chart and the presentation notes
+├── data/                      the 4 policy PDFs (pdfs/) and the 2 CSV exports (csv/)
+├── golden/                    golden_30.jsonl, the validation note and the peer review sheet
+├── results/                   everything the scripts save
+│   ├── search/                retrieval, hybrid and rerank comparisons
+│   ├── evaluation/            router, pipeline, RAGAS, variants and failure analysis results
+│   └── report/                the client report, its chart and the presentation notes
+├── tests/                     tests with fake models (fakes.py) and shared fixtures (conftest.py)
+├── .github/workflows/         runs the tests on GitHub for every push and pull request
+├── config.yaml                the retrieval settings
+├── experiments.md             the experiment log
+├── requirements.txt           the libraries to install
+├── requirements-lock.txt      the exact versions used for the results
+└── .env.example               the settings to copy into .env
 ```
 
 ## Tests
@@ -613,5 +633,5 @@ python -m pytest
 ```
 
 The tests use a fake embedding model, a fake cross-encoder and a fake judge LLM, so they need no API
-key, database or model download. GitHub Actions runs them, together with `python validate_golden.py`,
+key, database or model download. GitHub Actions runs them, together with `python -m evaluation.validate_golden`,
 for every push to `main` and every pull request; the badge at the top shows the result.

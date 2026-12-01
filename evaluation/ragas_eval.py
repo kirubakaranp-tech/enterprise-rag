@@ -12,10 +12,10 @@ from ragas.embeddings import HuggingFaceEmbeddings
 from ragas.llms import llm_factory
 from ragas.metrics.collections import AnswerRelevancy, ContextPrecision, ContextRecall, Faithfulness
 
-from config import describe, load_config
-from ingest import ingest_all
-from pipeline import answer_question
-from validate_golden import load_golden
+from assistant.config import describe, load_config
+from assistant.pipeline import answer_question
+from evaluation.validate_golden import load_golden
+from ingestion.ingest import ingest_all
 
 load_dotenv()
 os.environ.setdefault("RAGAS_DO_NOT_TRACK", "true")
@@ -23,8 +23,8 @@ os.environ.setdefault("RAGAS_DO_NOT_TRACK", "true")
 JUDGE_MODEL = os.getenv("JUDGE_MODEL", "openai/gpt-oss-20b")
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 CACHE_FOLDER = ".ragas_cache"
-RUN_FILE = Path("results") / "ragas_run.jsonl"
-RESULTS_FILE = Path("results") / "ragas_results.md"
+RUN_FILE = Path("results") / "evaluation" / "ragas_run.jsonl"
+RESULTS_FILE = Path("results") / "evaluation" / "ragas_results.md"
 METRICS = ["faithfulness", "answer_relevancy", "context_precision", "context_recall"]
 NO_ANSWER = "I don't know"
 
@@ -51,7 +51,7 @@ def run_pipeline_for_dataset(items, config):
         })
         print(f"[{number}/{len(items)}] {item['question']}\n        -> {result['answer']}")
 
-    RUN_FILE.parent.mkdir(exist_ok=True)
+    RUN_FILE.parent.mkdir(parents=True, exist_ok=True)
     with open(RUN_FILE, "w", encoding="utf-8") as file:
         for row in rows:
             file.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -158,7 +158,7 @@ def write_report(rows, results, config):
         else:
             values = " | ".join(show(result[name]) for name in METRICS)
             lines.append(f"| {number} | {row['question']} | {answer} | {values} |")
-    RESULTS_FILE.parent.mkdir(exist_ok=True)
+    RESULTS_FILE.parent.mkdir(parents=True, exist_ok=True)
     RESULTS_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return averages, abstained, len(no_answer)
 

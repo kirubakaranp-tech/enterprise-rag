@@ -1,9 +1,9 @@
-from chunking import split_into_chunks
-from csv_loader import employee_sentence, leave_sentence, load_csv
-from ingest import format_time, ingest_all
-import vector_store
-from pdf_loader import load_pdf
-from vector_store import get_collection
+from ingestion import vector_store
+from ingestion.chunking import split_into_chunks
+from ingestion.csv_loader import employee_sentence, leave_sentence, load_csv
+from ingestion.ingest import format_time, ingest_all
+from ingestion.pdf_loader import load_pdf
+from ingestion.vector_store import get_collection
 
 
 def test_pdf_pages_keep_their_section():

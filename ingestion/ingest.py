@@ -2,12 +2,11 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-import registry
-import vector_store
-from chunking import split_into_chunks
-from config import load_config
-from csv_loader import load_csv
-from pdf_loader import load_pdf
+from assistant.config import load_config
+from ingestion import registry, vector_store
+from ingestion.chunking import split_into_chunks
+from ingestion.csv_loader import load_csv
+from ingestion.pdf_loader import load_pdf
 
 SOURCES = {
     "PDF": Path("data") / "pdfs",

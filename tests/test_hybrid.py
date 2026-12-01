@@ -1,8 +1,8 @@
 import pytest
 
-import search_baselines
-from hybrid_search import RRF_K, fuse, hybrid_search, pick_best_weight
-from ingest import ingest_all
+from ingestion.ingest import ingest_all
+from search import search_baselines
+from search.hybrid_search import RRF_K, fuse, hybrid_search, pick_best_weight
 
 
 def chunk(chunk_id):

@@ -1,4 +1,4 @@
-from vector_store import get_collection
+from ingestion.vector_store import get_collection
 
 TOP_K = 3
 

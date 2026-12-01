@@ -1,9 +1,9 @@
 import json
 import sys
 
-from llm import chat
-from rag_search import search_policies
-from sql_tools import TOOL_SCHEMAS, run_tool
+from assistant.llm import chat
+from assistant.rag_search import search_policies
+from database.sql_tools import TOOL_SCHEMAS, run_tool
 
 ROUTES = ["rag", "sql", "both"]
 MAX_TOOL_ROUNDS = 4

@@ -13,13 +13,12 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
 from reportlab.platypus import Image, KeepTogether, ListFlowable, ListItem, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-import experiment_log
-import failure_analysis
-import run_variants
+from evaluation import failure_analysis, run_variants
+from reporting import experiment_log
 
-REPORT_FILE = Path("results") / "client_report.pdf"
-CHART_FILE = Path("results") / "client_chart.png"
-NOTES_FILE = Path("results") / "client_presentation_notes.md"
+REPORT_FILE = Path("results") / "report" / "client_report.pdf"
+CHART_FILE = Path("results") / "report" / "client_chart.png"
+NOTES_FILE = Path("results") / "report" / "client_presentation_notes.md"
 QUESTIONS_PER_COST = 1000
 PLAIN_NAMES = {
     "A": "Basic: searches by meaning only, small passages",
@@ -114,7 +113,7 @@ def make_chart(facts):
     axis.tick_params(colors="#555555", length=0)
     axis.legend(frameon=False, fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=len(variants))
     figure.tight_layout()
-    CHART_FILE.parent.mkdir(exist_ok=True)
+    CHART_FILE.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(CHART_FILE)
     plt.close(figure)
 
@@ -290,7 +289,7 @@ def write_notes(facts):
 def main():
     facts = gather()
     if facts is None:
-        print("No finished variant yet. Run python run_variants.py first.")
+        print("No finished variant yet. Run python -m evaluation.run_variants first.")
         return None
     make_chart(facts)
     style = styles()

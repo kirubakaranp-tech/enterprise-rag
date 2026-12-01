@@ -7,24 +7,34 @@ import subprocess
 from datetime import date
 from pathlib import Path
 
-import failure_analysis
-import llm
-import ragas_eval
-import rerank
-import run_variants
-from config import CONFIG_FILE, load_config
+from assistant import llm
+from assistant.config import CONFIG_FILE, load_config
+from evaluation import failure_analysis, ragas_eval, run_variants
+from search import rerank
 
 LOG_FILE = Path("experiments.md")
 LOCK_FILE = Path("requirements-lock.txt")
-RETRIEVAL_FILE = Path("results") / "retrieval_comparison.md"
-HYBRID_FILE = Path("results") / "hybrid_comparison.md"
-RERANK_FILE = Path("results") / "rerank_comparison.md"
+RETRIEVAL_FILE = Path("results") / "search" / "retrieval_comparison.md"
+HYBRID_FILE = Path("results") / "search" / "hybrid_comparison.md"
+RERANK_FILE = Path("results") / "search" / "rerank_comparison.md"
 DATA_FILES = [Path("golden") / "golden_30.jsonl", *sorted(Path("data").glob("*/*.*"))]
-PACKAGES = [
-    "chromadb", "rank-bm25", "sentence-transformers", "torch", "ragas", "instructor", "openai",
-    "pymupdf", "pandas", "psycopg", "pyyaml", "python-dotenv", "matplotlib", "huggingface-hub",
-]
+REQUIREMENTS_FILE = Path("requirements.txt")
+INDIRECT_PACKAGES = ["torch", "instructor", "huggingface-hub"]
 SHORT_NAMES = {"faithfulness": "Faith", "answer_relevancy": "Rel", "context_precision": "Prec", "context_recall": "Recall"}
+
+
+def required_packages():
+    names = []
+    for line in REQUIREMENTS_FILE.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        name = re.split(r"[\[<>=!~; ]", line, maxsplit=1)[0]
+        names.append(name)
+        extras = re.search(r"\[(.+)\]", line)
+        if extras:
+            names += [f"{name}-{extra.strip()}" for extra in extras.group(1).split(",")]
+    return names + [name for name in INDIRECT_PACKAGES if name not in names]
 
 
 def package_version(name):
@@ -88,7 +98,7 @@ def search_experiments():
             "decision": "keep both methods and combine them",
             "learning": "BM25 wins on exact codes and employee IDs, vectors win on reworded questions."})
     else:
-        rows.append(pending("BM25 vs vector search", "BM25 only vs vector only", "python search_baselines.py"))
+        rows.append(pending("BM25 vs vector search", "BM25 only vs vector only", "python -m search.search_baselines"))
 
     found = find(r"BM25: (\d+)/(\d+) \| Vector: (\d+)/\d+ \| Hybrid: (\d+)/\d+", HYBRID_FILE)
     weight = find(r"Best weight: ([\d.]+)", HYBRID_FILE)
@@ -103,7 +113,7 @@ def search_experiments():
             "learning": "With k = 60 rank 1 and rank 3 score almost the same, so chunks found by both "
                         "methods push out a top hit found by only one."})
     else:
-        rows.append(pending("Hybrid search (RRF)", "BM25 + vector with rank fusion", "python hybrid_search.py"))
+        rows.append(pending("Hybrid search (RRF)", "BM25 + vector with rank fusion", "python -m search.hybrid_search"))
 
     ranks = find(r"before reranking avg ([\d.]+) -> after reranking avg ([\d.]+)", RERANK_FILE)
     latency = find(r"Extra latency: \+(\d+) ms", RERANK_FILE)
@@ -121,7 +131,7 @@ def search_experiments():
             "learning": "Reading the question and the chunk together fixes the order RRF got wrong, "
                         "for about a quarter of a second."})
     else:
-        rows.append(pending("Cross-encoder reranker", "rerank the hybrid top 20", "python rerank.py"))
+        rows.append(pending("Cross-encoder reranker", "rerank the hybrid top 20", "python -m search.rerank"))
     return rows
 
 
@@ -148,7 +158,7 @@ def variant_experiments():
     for name, variant in run_variants.VARIANTS.items():
         title = f"Variant {name}"
         if name not in finished:
-            rows.append(pending(title, variant["label"], f"python run_variants.py {name}"))
+            rows.append(pending(title, variant["label"], f"python -m evaluation.run_variants {name}"))
             previous = None
             continue
         summary = finished[name]
@@ -178,7 +188,7 @@ def failure_experiment():
     path = failure_analysis.DATA_FILE
     if not path.exists():
         return pending("Failure-fix re-run", "fixes for the 8 worst questions of the best variant",
-                       "python failure_analysis.py")
+                       "python -m evaluation.failure_analysis")
     data = json.loads(path.read_text(encoding="utf-8"))
     rows = data["rows"]
     groups = {}
@@ -217,7 +227,7 @@ def versions():
         ("Cross-encoder", f"{rerank.MODEL_NAME}, {model_revision(rerank.MODEL_NAME)}"),
         ("Embeddings for answer relevancy", f"{ragas_eval.EMBEDDING_MODEL}, {model_revision(ragas_eval.EMBEDDING_MODEL)}"),
     ]
-    packages = [(name, package_version(name) or "not installed") for name in PACKAGES]
+    packages = [(name, package_version(name) or "not installed") for name in required_packages()]
     data = [(str(path).replace("\\", "/"), short_hash(path)) for path in DATA_FILES if path.exists()]
     return rows, packages, data
 
@@ -237,7 +247,7 @@ def main():
     config = load_config()
 
     lines = ["# Experiment log", "",
-             "One row per experiment. This file is written by `python experiment_log.py` from the saved",
+             "One row per experiment. This file is written by `python -m reporting.experiment_log` from the saved",
              "results in `results/`, so run it again after every new experiment and commit it with the code.", "",
              "| # | Date | Experiment | Configuration change | Metrics | What changed | Decision | Learning |",
              "|---|---|---|---|---|---|---|---|"]

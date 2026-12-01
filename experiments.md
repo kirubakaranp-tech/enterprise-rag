@@ -1,6 +1,6 @@
 # Experiment log
 
-One row per experiment. This file is written by `python experiment_log.py` from the saved
+One row per experiment. This file is written by `python -m reporting.experiment_log` from the saved
 results in `results/`, so run it again after every new experiment and commit it with the code.
 
 | # | Date | Experiment | Configuration change | Metrics | What changed | Decision | Learning |
@@ -8,10 +8,10 @@ results in `results/`, so run it again after every new experiment and commit it 
 | 1 | 2026-11-26 | BM25 vs vector search | BM25 only vs vector only (chunk 300, top 3, 10 test questions) | hit rate @3: BM25 6/10, vector 8/10 | first baseline | keep both methods and combine them | BM25 wins on exact codes and employee IDs, vectors win on reworded questions. |
 | 2 | 2026-11-26 | Hybrid search (RRF) | BM25 + vector with reciprocal rank fusion (k = 60), BM25 weight 0.0 to 1.0 | hit rate @3: hybrid 8/10 at weight 0.5 | hybrid 8/10 vs vector 8/10 (+0) | keep BM25 weight 0.5 | With k = 60 rank 1 and rank 3 score almost the same, so chunks found by both methods push out a top hit found by only one. |
 | 3 | 2026-11-30 | Cross-encoder reranker | cross-encoder/ms-marco-MiniLM-L-6-v2 reranks the hybrid top 20 | hit rate @3: 10/10, correct chunk avg rank 1.1, +236 ms per question | hit rate 8/10 -> 10/10, avg rank 2.0 -> 1.1 | reranker on by default | Reading the question and the chunk together fixes the order RRF got wrong, for about a quarter of a second. |
-| 4 | - | Variant A | chunk 256 + vector only | not run yet: `python run_variants.py A` |  |  |  |
-| 5 | - | Variant B | chunk 512 + hybrid | not run yet: `python run_variants.py B` |  |  |  |
-| 6 | - | Variant C | chunk 512 + hybrid + reranker | not run yet: `python run_variants.py C` |  |  |  |
-| 7 | - | Failure-fix re-run | fixes for the 8 worst questions of the best variant | not run yet: `python failure_analysis.py` |  |  |  |
+| 4 | - | Variant A | chunk 256 + vector only | not run yet: `python -m evaluation.run_variants A` |  |  |  |
+| 5 | - | Variant B | chunk 512 + hybrid | not run yet: `python -m evaluation.run_variants B` |  |  |  |
+| 6 | - | Variant C | chunk 512 + hybrid + reranker | not run yet: `python -m evaluation.run_variants C` |  |  |  |
+| 7 | - | Failure-fix re-run | fixes for the 8 worst questions of the best variant | not run yet: `python -m evaluation.failure_analysis` |  |  |  |
 
 ## Versions
 
